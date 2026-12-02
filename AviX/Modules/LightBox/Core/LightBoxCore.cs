@@ -51,6 +51,8 @@ namespace Avix.LightBox.Core
         public bool MirrorX = false;
 
         // scenes
+        public bool ShowIdle = true;            // hors course : "AVIX 3D" qui defile (montre que la LightBox est vivante)
+        public string IdleColor = "#C1C107";
         public bool ShowGear = true, ShowShift = true, ShowFlags = true, ShowSpotter = true, ShowPitLimiter = true, ShowRedline = true;
         public double ShiftStartPct = 80;       // les shift lights commencent a s'allumer
         public double ShiftPct = 95;            // moment ideal pour passer (tout en bleu)
@@ -130,6 +132,12 @@ namespace Avix.LightBox.Core
             { 'R', new byte[] { 0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11 } },
             { 'P', new byte[] { 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10 } },
             { '-', new byte[] { 0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00 } },
+            { 'A', new byte[] { 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 } },
+            { 'V', new byte[] { 0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04 } },
+            { 'I', new byte[] { 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E } },
+            { 'X', new byte[] { 0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11 } },
+            { 'D', new byte[] { 0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C } },
+            { ' ', new byte[] { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } },
         };
 
         // voiture vue de dessus, 6 x 8 (spotter)
@@ -149,7 +157,7 @@ namespace Avix.LightBox.Core
         {
             var f = new LightBoxFrame(s.Width, LightBoxSettings.Height);
             if (d == null || !s.Enabled) { f.Scene = LightBoxScene.Off; return f; }
-            if (!d.GameRunning) { f.Scene = LightBoxScene.Idle; return f; }
+            if (!d.GameRunning) { f.Scene = LightBoxScene.Idle; if (s.ShowIdle) DrawIdle(f, d.Time, s); return f; }
             bool blink = ((int)Math.Floor(d.Time * 6)) % 2 == 0;      // 3 Hz
 
             if (s.ShowSpotter && (d.SpotterLeft || d.SpotterRight)) { DrawSpotter(f, d, s, blink); return f; }
@@ -164,6 +172,22 @@ namespace Avix.LightBox.Core
             }
             DrawGear(f, d, s, blink);
             return f;
+        }
+
+        /// <summary>Hors course : "AVIX 3D" qui defile, couleur AVIX attenuee.</summary>
+        static void DrawIdle(LightBoxFrame f, double time, LightBoxSettings s)
+        {
+            const string text = "AVIX 3D   ";
+            var c = Rgb.Parse(s.IdleColor, new Rgb(193, 193, 7)).Scale(0.6);
+            int total = text.Length * 6;
+            int off = (int)Math.Floor(time * 8) % total;          // 8 colonnes / s
+            for (int x = 0; x < f.Width; x++)
+            {
+                int col = (x + off) % total, ch = col / 6, cx = col % 6;
+                byte[] g;
+                if (cx >= 5 || !Font.TryGetValue(text[ch], out g)) continue;
+                for (int y = 0; y < 7; y++) if ((g[y] & (0x10 >> cx)) != 0) f[x, y] = c;
+            }
         }
 
         /// <summary>Drapeau prioritaire (noir &gt; bleu &gt; jaune &gt; blanc &gt; vert &gt; damier &gt; orange) ou "".</summary>

@@ -30,6 +30,14 @@ bool blank = true;
 
 void setup() {
   strip.begin();
+  // auto-test au demarrage (faible luminosite) : rouge, vert, bleu puis extinction.
+  // Si la matrice ne clignote pas a la mise sous tension : probleme de cablage DATA / alimentation, pas du plugin.
+  const uint8_t c[3][3] = { {24, 0, 0}, {0, 24, 0}, {0, 0, 24} };
+  for (uint8_t k = 0; k < 3; k++) {
+    for (uint16_t i = 0; i < NUM_LEDS; i++) strip.setPixelColor(i, c[k][0], c[k][1], c[k][2]);
+    strip.show();
+    delay(250);
+  }
   strip.clear();
   strip.show();
   Serial.begin(BAUD);

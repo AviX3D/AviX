@@ -21,7 +21,18 @@ namespace Avix.LightBox
         Thread _thread;
         volatile bool _run, _reconnect;
         SerialPort _port;
-        volatile string _portName = "", _status = "Arret", _firmware = "";
+        volatile string _portName = "", _firmware = "";
+        string _status = "Arret", _logged = "";
+        // chaque changement d'etat est aussi ecrit dans le journal de SimHub (Logs\SimHub.txt) pour le depannage
+        string StatusSet
+        {
+            set
+            {
+                _status = value;
+                string key = value.Length > 40 ? value.Substring(0, 40) : value;
+                if (key != _logged) { _logged = key; try { SuiteLog.Info("LightBox : " + value); } catch (Exception) { } }
+            }
+        }
         public volatile int Fps;
         public string PortName { get { return _portName; } }
         public string Status { get { return _status; } }
@@ -33,7 +44,7 @@ namespace Avix.LightBox
         public void Start()
         {
             if (_run) return;
-            _run = true; _reconnect = false; _status = "Recherche de la LightBox...";
+            _run = true; _reconnect = false; StatusSet = "Recherche de la LightBox...";
             _thread = new Thread(Loop) { IsBackground = true, Name = "AvixLightBox-serial" };
             _thread.Start();
         }
@@ -42,7 +53,7 @@ namespace Avix.LightBox
         {
             _run = false;
             try { if (_thread != null) _thread.Join(2500); } catch (Exception) { }
-            _thread = null; _status = "Arret";
+            _thread = null; StatusSet = "Arret";
         }
 
         public void Reconnect() { _reconnect = true; }
@@ -72,7 +83,7 @@ namespace Avix.LightBox
                 }
                 catch (Exception ex)
                 {
-                    _status = "Liaison perdue (" + ex.Message + "), nouvelle recherche...";
+                    StatusSet = "Liaison perdue (" + ex.Message + "), nouvelle recherche...";
                     Fps = 0;
                     Close(false);
                     Wait(1000);
@@ -137,11 +148,11 @@ namespace Avix.LightBox
         SerialPort Find()
         {
             var names = Candidates(_settings().Port);
-            if (names.Count == 0) { _status = string.IsNullOrWhiteSpace(_settings().Port) ? "Aucune carte Arduino trouvee (branche la LightBox en USB)." : _settings().Port + " introuvable."; return null; }
+            if (names.Count == 0) { StatusSet = string.IsNullOrWhiteSpace(_settings().Port) ? "Aucune carte Arduino trouvee (branche la LightBox en USB)." : _settings().Port + " introuvable."; return null; }
             foreach (string name in names)
             {
                 string owner;
-                if (!PortRegistry.TryClaim(name, Owner, out owner)) { _status = name + " est deja utilise par le module " + owner + "."; continue; }
+                if (!PortRegistry.TryClaim(name, Owner, out owner)) { StatusSet = name + " est deja utilise par le module " + owner + "."; continue; }
                 SerialPort p = null;
                 try
                 {
@@ -161,15 +172,15 @@ namespace Avix.LightBox
                     if (ok)
                     {
                         _portName = name; _firmware = version + (leds > 0 ? " (" + leds + " LED)" : "");
-                        _status = "LightBox connectee sur " + name + " (firmware AviX " + _firmware + ")";
+                        StatusSet = "LightBox connectee sur " + name + " (firmware AviX " + _firmware + ")";
                         if (leds > 0 && leds != _settings().LedCount) _status += " - attention : la carte annonce " + leds + " LED, le reglage en prevoit " + _settings().LedCount;
                         return p;
                     }
-                    _status = other != null && other.StartsWith("AVIX") ? name + " : autre produit AVIX (" + other + ")." :
+                    StatusSet = other != null && other.StartsWith("AVIX") ? name + " : autre produit AVIX (" + other + ")." :
                         name + " ne repond pas comme une LightBox AviX (firmware SimHub d'origine ? reflashe firmware\\AVIX_LightBox ou repasse en mode Appareil SimHub).";
                 }
-                catch (UnauthorizedAccessException) { _status = name + " est deja utilise par un autre programme (SimHub l'utilise peut-etre encore pour l'appareil LightBox)."; }
-                catch (Exception ex) { _status = name + " : " + ex.Message; }
+                catch (UnauthorizedAccessException) { StatusSet = name + " est deja utilise par un autre programme (SimHub l'utilise peut-etre encore pour l'appareil LightBox)."; }
+                catch (Exception ex) { StatusSet = name + " : " + ex.Message; }
                 try { if (p != null) p.Close(); } catch (Exception) { }
                 PortRegistry.Release(name, Owner);
             }

@@ -71,6 +71,7 @@ namespace Avix.LightBox
             // ---------------------------------------------------------------- scenes
             var sc = Kit.Section(page, "Ce qu'elle affiche");
             sc.Children.Add(Kit.Hint("Par ordre de priorité : spotter, pit limiter, drapeau, zone rouge, puis rapport + shift lights."));
+            sc.Children.Add(Kit.Check("Hors course : « AVIX 3D » qui défile", s.ShowIdle, v => { s.ShowIdle = v; save(); }));
             sc.Children.Add(Kit.Check("Voiture à gauche / à droite (spotter)", s.ShowSpotter, v => { s.ShowSpotter = v; save(); }));
             sc.Children.Add(Kit.Check("Pit limiter (chevrons animés)", s.ShowPitLimiter, v => { s.ShowPitLimiter = v; save(); }));
             sc.Children.Add(Kit.Check("Drapeaux (jaune, bleu, blanc, noir, vert, damier, orange)", s.ShowFlags, v => { s.ShowFlags = v; save(); }));
@@ -165,7 +166,7 @@ namespace Avix.LightBox
                 switch (f.Scene)
                 {
                     case LightBoxScene.Off: scene = "Éteinte (LightBox désactivée)"; break;
-                    case LightBoxScene.Idle: scene = "En attente du jeu"; break;
+                    case LightBoxScene.Idle: scene = _m.Settings.ShowIdle ? "Hors course (AVIX 3D qui défile)" : "En attente du jeu (éteinte)"; break;
                     case LightBoxScene.Flag: scene = "Drapeau " + f.Flag.ToLowerInvariant(); break;
                     case LightBoxScene.PitLimiter: scene = "Pit limiter"; break;
                     case LightBoxScene.Spotter: scene = "Spotter"; break;
