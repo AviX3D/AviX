@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plugin SimHub "AVIX Button Box" : .NET Framework 4.8 + WPF (Visual Studio 2022) -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>Avix.ButtonBox</AssemblyName>
+    <RootNamespace>Avix.ButtonBox</RootNamespace>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <!-- Dossier d'installation de SimHub (à adapter si besoin) -->
+    <SimHubPath Condition="'$(SIMHUB_INSTALL_PATH)' != ''">$(SIMHUB_INSTALL_PATH)</SimHubPath>
+    <SimHubPath Condition="'$(SimHubPath)' == ''">C:\Program Files (x86)\SimHub\</SimHubPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Management" />
+    <Reference Include="SimHub.Plugins">
+      <HintPath>$(SimHubPath)SimHub.Plugins.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="GameReaderCommon">
+      <HintPath>$(SimHubPath)GameReaderCommon.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Images affichées dans la page de réglages -->
+  <ItemGroup>
+    <EmbeddedResource Include="box.png" LogicalName="Avix.ButtonBox.box.png" />
+    <EmbeddedResource Include="logo_avix.png" LogicalName="Avix.ButtonBox.logo_avix.png" />
+  </ItemGroup>
+
+  <!-- Copie automatique du plugin dans SimHub après compilation (SimHub doit être fermé) -->
+  <Target Name="CopieDansSimHub" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(SimHubPath)" ContinueOnError="true" />
+  </Target>
+</Project>

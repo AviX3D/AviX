@@ -1,0 +1,14 @@
+<Project>
+  <!-- STUBS DE VERIFICATION UNIQUEMENT. Ne jamais copier ces DLL dans SimHub. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>Library</OutputType>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>$(MSBuildThisFileDirectory)bin\</OutputPath>
+    <FrameworkPathOverride Condition="'$(FrameworkPathOverride)'=='' And Exists('/usr/lib/mono/4.8-api')">/usr/lib/mono/4.8-api</FrameworkPathOverride>
+    <EnableTargetingPackDownload>false</EnableTargetingPackDownload>
+    <AutomaticallyUseReferenceAssemblyPackages Condition="Exists('/usr/lib/mono/4.8-api')">false</AutomaticallyUseReferenceAssemblyPackages>
+    <NoWarn>$(NoWarn);CS0067;CS0649;CS0169</NoWarn>
+  </PropertyGroup>
+</Project>

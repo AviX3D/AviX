@@ -1,0 +1,84 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family: 'Orbitron AVIX'; src: url('file:///home/claude/avix-suite/AviX/Resources/Theme/fonts/Orbitron-Black.ttf'); font-weight: 800; }
+@font-face { font-family: 'Rajdhani'; src: url('file:///home/claude/avix-suite/AviX/Resources/Theme/fonts/Rajdhani-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'Rajdhani'; src: url('file:///home/claude/avix-suite/AviX/Resources/Theme/fonts/Rajdhani-SemiBold.ttf'); font-weight: 600; }
+@font-face { font-family: 'DM Sans'; src: url('file:///home/claude/avix-suite/AviX/Resources/Theme/fonts/DMSans-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'DM Sans'; src: url('file:///home/claude/avix-suite/AviX/Resources/Theme/fonts/DMSans-Bold.ttf'); font-weight: 600 700; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0A0A0A; color: #F0F0F0; font-family: 'DM Sans', 'Segoe UI', sans-serif; font-size: 13px; }
+.frame { display: flex; min-height: 100vh; }
+.side { width: 210px; background: #202020; border-right: 1px solid #111; padding: 14px 0; flex: none; position: relative; }
+.side .brand { color: #DDD; font: 600 15px 'Segoe UI', sans-serif; padding: 4px 18px 16px; letter-spacing: .5px; }
+.side .it { color: #BBB; font: 13px 'Segoe UI', sans-serif; padding: 9px 18px; display: flex; align-items: center; gap: 10px; }
+.side .it i { width: 16px; height: 16px; border: 1.5px solid #888; border-radius: 4px; display: inline-block; }
+.side .it.on { background: #2E2E2E; color: #FFF; border-left: 3px solid #C1C107; padding-left: 15px; }
+.side .it img { width: 16px; height: 16px; }
+.side .note { position: absolute; bottom: 14px; left: 14px; right: 14px; color: #C1C107; font: 700 11px 'Rajdhani'; letter-spacing: .5px; border: 1px dashed #5a5a10; border-radius: 6px; padding: 6px 8px; text-transform: uppercase; }
+.main { flex: 1; min-width: 0; background: #0A0A0A; }
+.tabbar { background: #141414; border-bottom: 1px solid #2A2A2A; padding: 0 20px; display: flex; align-items: flex-end; }
+.tabbar img.logo { height: 30px; margin: 8px 20px 8px 0; align-self: center; }
+.tab { padding: 0 12px; cursor: pointer; }
+.tab .ln { display: flex; align-items: center; margin: 14px 0 10px; }
+.tab .dot { width: 7px; height: 7px; border-radius: 4px; margin-right: 8px; background: #5A5A5A; }
+.tab .t { font: 700 15px 'Rajdhani'; text-transform: uppercase; color: #AAAAAA; letter-spacing: .2px; }
+.tab .ul { height: 3px; border-radius: 2px; background: transparent; }
+.tab.on .t { color: #F0F0F0; } .tab.on .ul { background: #C1C107; }
+.page { padding: 20px 24px 24px; max-width: 1240px; }
+.title { font-family: 'Orbitron AVIX'; font-weight: 800; text-transform: uppercase; color: #F0F0F0; }
+.acc { color: #C1C107; }
+.hdr { display: flex; align-items: center; }
+.hdr .l { flex: 1; }
+.sub { display: flex; align-items: center; margin-top: 8px; gap: 12px; }
+.chip { background: #C1C107; color: #000; font: 700 13px 'Rajdhani'; border-radius: 20px; padding: 1px 9px 2px; border: 1px solid #C1C107; }
+.muted { color: #AAAAAA; } .body { font-size: 13px; line-height: 19px; }
+.bar { height: 3px; border-radius: 3px; margin: 16px 0 20px; background: linear-gradient(90deg, #8A8A05, #C1C107); }
+.card { background: #141414; border: 1px solid #2A2A2A; border-radius: 14px; padding: 18px 20px 20px; margin-bottom: 16px; }
+.st { font-family: 'Orbitron AVIX'; font-weight: 800; font-size: 15px; text-transform: uppercase; }
+.st + .tr { width: 34px; height: 3px; border-radius: 3px; background: #C1C107; margin: 8px 0 12px; }
+.st + .tr.s { margin-bottom: 8px; }
+.stsub { color: #AAA; line-height: 19px; margin-bottom: 12px; }
+.cols { display: grid; gap: 16px; align-items: start; }
+.lab { font: 700 13px 'Rajdhani'; text-transform: uppercase; color: #AAAAAA; }
+.fr { display: grid; align-items: center; margin: 4px 0; }
+.fr .lab { padding-right: 12px; }
+.hint { color: #AAA; font-size: 12px; margin-top: 4px; }
+.btn { display: inline-block; border: 1.5px solid #2A2A2A; border-radius: 9px; padding: 8px 16px; margin: 4px 8px 4px 0; font: 600 13px 'DM Sans'; color: #F0F0F0; background: transparent; white-space: nowrap; }
+.btn.p { background: #C1C107; border-color: #C1C107; color: #000; font-weight: 700; }
+.btnrow { margin-top: 8px; display: flex; flex-wrap: wrap; }
+.tb { display: inline-block; background: #1C1C1C; border: 1px solid #2A2A2A; color: #F0F0F0; padding: 5px 7px; min-height: 30px; font: 13px Consolas, 'DejaVu Sans Mono', monospace; vertical-align: middle; }
+.tb.b { font-family: 'DM Sans'; }
+.cb2 { display: inline-flex; align-items: center; justify-content: space-between; background: #1C1C1C; border: 1px solid #2A2A2A; color: #F0F0F0; height: 32px; padding: 0 10px; font: 13px 'DM Sans'; vertical-align: middle; }
+.cb2:after { content: ''; width: 7px; height: 7px; border-right: 1.5px solid #AAA; border-bottom: 1.5px solid #AAA; transform: rotate(45deg); margin: -4px 0 0 12px; }
+.chk { display: flex; align-items: center; margin: 4px 0; }
+.chk .bx { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid #2A2A2A; background: #1C1C1C; margin-right: 10px; flex: none; position: relative; }
+.chk .bx.on { background: #C1C107; border-color: #C1C107; }
+.chk .bx.on:after { content: ''; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px; border-right: 2.4px solid #000; border-bottom: 2.4px solid #000; transform: rotate(45deg); }
+.tg { width: 44px; height: 24px; border-radius: 12px; border: 1.5px solid #2A2A2A; background: #1C1C1C; padding: 2px; display: flex; flex: none; }
+.tg .k { width: 17px; height: 17px; border-radius: 9px; background: #AAA; margin: auto 0; }
+.tg.on { background: #C1C107; border-color: #C1C107; justify-content: flex-end; } .tg.on .k { background: #000; }
+.tg.dis { opacity: .4; }
+.trow { display: grid; grid-template-columns: auto 1fr auto; align-items: center; margin: 6px 0; }
+.trow .tt { font: 700 17px 'Rajdhani'; text-transform: uppercase; }
+.pill { display: inline-flex; align-items: center; border-radius: 14px; padding: 4px 12px 5px 10px; border: 1px solid; font: 700 13px 'Rajdhani'; max-width: 460px; }
+.pill .d { width: 8px; height: 8px; border-radius: 4px; margin-right: 8px; flex: none; }
+.sep { height: 1px; background: #2A2A2A; margin: 6px 0; }
+.cf { display: inline-flex; align-items: center; }
+.cf .sw { width: 30px; height: 30px; border-radius: 7px; border: 1.5px solid #2A2A2A; margin-right: 8px; }
+.cf .tb { width: 96px; }
+.sl { display: grid; grid-template-columns: 1fr 64px; align-items: center; }
+.sl .trk { height: 4px; background: #3A3A3A; border-radius: 2px; position: relative; }
+.sl .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #C1C107; border-radius: 2px; }
+.sl .th { position: absolute; top: -6px; width: 16px; height: 16px; border-radius: 8px; background: #C1C107; margin-left: -8px; }
+.sl .v { text-align: right; font: 700 15px 'Rajdhani'; color: #C1C107; }
+.pills span { display: inline-block; border: 1px solid #2A2A2A; background: #1C1C1C; border-radius: 16px; padding: 5px 14px 6px; margin: 0 8px 8px 0; font: 700 14px 'Rajdhani'; text-transform: uppercase; }
+.pills span.on { background: #C1C107; border-color: #C1C107; color: #000; }
+.footer { text-align: center; color: #5A5A5A; font: 700 12px 'Rajdhani'; margin-top: 8px; letter-spacing: .3px; }
+table.dg { width: 100%; border-collapse: collapse; border: 1px solid #2A2A2A; background: #141414; font-size: 13px; }
+table.dg th { background: #1C1C1C; color: #AAA; font: 700 13px 'Rajdhani'; text-align: left; padding: 6px 8px; border-right: 1px solid #2A2A2A; border-bottom: 1px solid #2A2A2A; }
+table.dg td { padding: 0 6px; height: 32px; border-bottom: 1px solid #2A2A2A; }
+table.dg tr:nth-child(odd) td { background: #181818; }
+table.dg tr.sel td { background: #2A2A08; }
+.mono { font-family: Consolas, 'DejaVu Sans Mono', monospace; font-size: 12px; }
+</style></head><body><div class="frame">
+<div class="side"><div class="brand">SimHub</div><div class="it"><i></i>Accueil</div><div class="it"><i></i>Jeux</div><div class="it"><i></i>Dash Studio</div><div class="it"><i></i>Appareils</div><div class="it"><i></i>Effets LED</div><div class="it"><i></i>ShakeIt</div><div class="it"><i></i>Contrôles et événements</div><div class="it"><i></i>Arduino</div><div class="it on"><img src="avix_icon24.png">AviX</div><div class="it"><i></i>Plugins</div><div class="note">Maquette HTML du code WPF<br>(menu SimHub simplifié)</div></div>
+<div class="main"><div class="tabbar"><img class="logo" src="avix_logo_600.png"><div class="tab on"><div class="ln"><span class="t">Général</span></div><div class="ul"></div></div><div class="tab"><div class="ln"><span class="dot" style="background:#2ED06E"></span><span class="t">Button Box</span></div><div class="ul"></div></div><div class="tab"><div class="ln"><span class="dot" style="background:#2ED06E"></span><span class="t">Brake Coach</span></div><div class="ul"></div></div><div class="tab"><div class="ln"><span class="dot" style="background:#FF9A2E"></span><span class="t">Track Map</span></div><div class="ul"></div></div><div class="tab"><div class="ln"><span class="dot" style="background:#2ED06E"></span><span class="t">Wind</span></div><div class="ul"></div></div><div class="tab"><div class="ln"><span class="dot" style="background:#2ED06E"></span><span class="t">LED Dash</span></div><div class="ul"></div></div><div class="tab"><div class="ln"><span class="dot" style="background:#2ED06E"></span><span class="t">LMU Dash Switcher</span></div><div class="ul"></div></div></div><div class="page"><div class="hdr"><img src="avix_logo_600.png" style="height:96px"><div class="l" style="margin-left:24px"><div class="title" style="font-size:30px">Suite</div><div class="sub"><span class="chip">v1.0</span><span class="body muted">Tous tes produits AVIX 3D dans un seul plugin SimHub.</span></div></div></div><div class="bar"></div><div class="card" style=""><div class="st">Modules</div><div class="tr s"></div><div class="stsub">Un module désactivé ne fait rien : pas de port USB ouvert, pas de thread, pas de calcul. Le changement s'applique tout de suite.</div><div class="trow"><div class="tg on"><div class="k"></div></div><div style="margin:0 12px 0 14px"><div class="tt">Button Box</div><div class="body muted" style="margin-top:2px">Couleurs, animations et bascules des 16 boutons de la button box AVIX (liaison USB directe).</div></div><span class="pill" style="background:rgba(46,208,110,0.102);border-color:rgba(46,208,110,0.549);color:#2ED06E"><span class="d" style="background:#2ED06E"></span>En marche</span></div><div class="sep"></div><div class="trow"><div class="tg on"><div class="k"></div></div><div style="margin:0 12px 0 14px"><div class="tt">Brake Coach</div><div class="body muted" style="margin-top:2px">Coach de freinage : compare ton point de freinage à ta référence et expose des couleurs de LED.</div></div><span class="pill" style="background:rgba(46,208,110,0.102);border-color:rgba(46,208,110,0.549);color:#2ED06E"><span class="d" style="background:#2ED06E"></span>En marche</span></div><div class="sep"></div><div class="trow"><div class="tg on"><div class="k"></div></div><div style="margin:0 12px 0 14px"><div class="tt">Track Map</div><div class="body muted" style="margin-top:2px">Écran LED 64×64 : apprend le tracé du circuit et affiche pilote, rival et voitures (Wi-Fi ou USB).</div></div><span class="pill" style="background:rgba(46,208,110,0.102);border-color:rgba(46,208,110,0.549);color:#2ED06E"><span class="d" style="background:#2ED06E"></span>En marche</span></div><div class="sep"></div><div class="trow"><div class="tg on"><div class="k"></div></div><div style="margin:0 12px 0 14px"><div class="tt">Wind</div><div class="body muted" style="margin-top:2px">Ventilation qui s&#x27;adapte à la vitesse : pilote l&#x27;Arduino AVIX Wind ou expose les valeurs à SimHub.</div></div><span class="pill" style="background:rgba(46,208,110,0.102);border-color:rgba(46,208,110,0.549);color:#2ED06E"><span class="d" style="background:#2ED06E"></span>En marche</span></div><div class="sep"></div><div class="trow"><div class="tg on"><div class="k"></div></div><div style="margin:0 12px 0 14px"><div class="tt">LED Dash</div><div class="body muted" style="margin-top:2px">Couleur de chaque LED des dashboards AVIX : shift-lights, drapeaux, limiteur, carburant, animation de démarrage.</div></div><span class="pill" style="background:rgba(46,208,110,0.102);border-color:rgba(46,208,110,0.549);color:#2ED06E"><span class="d" style="background:#2ED06E"></span>En marche</span></div><div class="sep"></div><div class="trow"><div class="tg on"><div class="k"></div></div><div style="margin:0 12px 0 14px"><div class="tt">LMU Dash Switcher</div><div class="body muted" style="margin-top:2px">Change automatiquement le dashboard de tes écrans selon la voiture pilotée dans Le Mans Ultimate.</div></div><span class="pill" style="background:rgba(46,208,110,0.102);border-color:rgba(46,208,110,0.549);color:#2ED06E"><span class="d" style="background:#2ED06E"></span>En marche</span></div><div style="margin-top:10px;font:700 14px Rajdhani;color:#C1C107">LMU Dash Switcher activé.</div></div><div class="cols" style="grid-template-columns:1fr 1fr"><div><div class="card" style=""><div class="st">Noms des propriétés</div><div class="tr s"></div><div class="stsub">Tes profils LED et dashboards utilisent les anciens noms : garde « Les deux » tant qu'ils ne sont pas mis à jour.</div><span class="cb2" style="width:100%">Les deux : anciens noms + nouveaux noms (conseillé)</span><div class="muted" style="margin-top:10px">Publié : 141 ancien(s) nom(s), 316 nouveau(x) nom(s).</div><div style="margin-top:12px"><div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px"><span class="mono muted">AvixButtonBoxPlugin.X</span><span class="mono">→  AviX.ButtonBox.X</span><span class="mono muted">AvixBrakeCoach.X</span><span class="mono">→  AviX.BrakeCoach.X</span><span class="mono muted">AvixTrackMap.X</span><span class="mono">→  AviX.TrackMap.X</span><span class="mono muted">AvixLmuDashPlugin.X</span><span class="mono">→  AviX.LmuDashSwitcher.X</span></div></div><div class="body muted" style="font-size:12px;margin-top:10px">Wind et LED Dash sont nouveaux : ils n'ont que les noms AviX.Wind.… et AviX.DashLeds.…  Table complète et script de mise à jour des profils : GUIDE.md, section 6.</div></div></div><div><div class="card" style=""><div class="st">Anciens réglages</div><div class="tr s"></div><div class="stsub">Au premier lancement, la suite reprend les réglages des anciens plugins. Les anciens fichiers ne sont pas modifiés.</div><div class="body muted" style="font-size:12px;margin:2px 0">✓  2026-12-01 21:40 : Button Box : réglages repris de C:\Program Files (x86)\SimHub\PluginsData\Common\AvixButtonBoxPlugin.Reglages.json</div><div class="body muted" style="font-size:12px;margin:2px 0">✓  2026-12-01 21:40 : LMU Dash Switcher : réglages repris de C:\Program Files (x86)\SimHub\PluginsData\Common\AvixLmuDashPlugin.AvixLmuDashSettings.json</div><div class="btnrow"><span class="btn">Reprendre à nouveau les anciens réglages</span><span class="btn">Ouvrir le dossier des réglages</span></div></div></div></div><div class="footer">AVIX 3D  ·  SIMRACING &amp; IMPRESSION 3D  ·  AVIX3D.COM</div></div></div></div></body></html>

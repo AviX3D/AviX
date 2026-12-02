@@ -1,0 +1,10 @@
+# compilation
+bin/
+obj/
+_build/
+_stubs/bin/
+release/
+*.user
+.vs/
+# PNG de verification regenere par verify.sh
+AvixSuite.Tests.Modules2/apercu_leds.png

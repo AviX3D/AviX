@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Verification seulement : AvixProfileUpdater.cs doit compiler en C# 5 (comme Add-Type de PowerShell 5.1). -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>Library</OutputType>
+    <LangVersion>5</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <FrameworkPathOverride>/usr/lib/mono/4.8-api</FrameworkPathOverride>
+    <EnableTargetingPackDownload>false</EnableTargetingPackDownload>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <OutputPath>../_build/updatercheck/</OutputPath>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="AvixProfileUpdater.cs" /></ItemGroup>
+</Project>

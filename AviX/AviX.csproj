@@ -1,0 +1,81 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Plugin SimHub "AviX" (Button Box, Brake Coach, Track Map, Wind, LED Dash, LMU Dash Switcher) : .NET Framework 4.8 + WPF (Visual Studio 2022).
+
+    Compiler : fermer SimHub, ouvrir ce fichier dans Visual Studio 2022, Generer > Generer la solution.
+    Le DLL AviX.dll est copie automatiquement dans le dossier de SimHub (par defaut C:\Program Files (x86)\SimHub\).
+    SimHub ailleurs : definir la variable d'environnement SIMHUB_INSTALL_PATH, ou  dotnet build -p:SimHubPath="D:\SimHub\"
+    Ne pas copier :   dotnet build -p:CopyToSimHub=false
+    (Verification sous Linux : voir ../verify.sh, qui utilise ../_verify/AvixSuite.Verify.csproj et des stubs.)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>AviX</AssemblyName>
+    <RootNamespace>Avix.Suite</RootNamespace>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <AssemblyTitle>AviX</AssemblyTitle>
+    <Company>AVIX 3D</Company>
+    <Product>AviX</Product>
+    <Version>0.1.0</Version>
+    <!-- Dossier d'installation de SimHub (meme logique que le plugin Button Box) -->
+    <SimHubPath Condition="'$(SimHubPath)' == '' And '$(SIMHUB_INSTALL_PATH)' != ''">$(SIMHUB_INSTALL_PATH)</SimHubPath>
+    <SimHubPath Condition="'$(SimHubPath)' == ''">C:\Program Files (x86)\SimHub\</SimHubPath>
+    <SimHubPath Condition="!HasTrailingSlash('$(SimHubPath)')">$(SimHubPath)\</SimHubPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Management" />
+    <!-- LMU Dash Switcher : dashboards .simhubdash (zip) et ressources du dashboard unique -->
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="SimHub.Plugins">
+      <HintPath>$(SimHubPath)SimHub.Plugins.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="GameReaderCommon">
+      <HintPath>$(SimHubPath)GameReaderCommon.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SimHub.Logging">
+      <HintPath>$(SimHubPath)SimHub.Logging.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(SimHubPath)Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- SimHub.Logging.Current est un journal log4net : reference utile a la compilation -->
+    <Reference Include="log4net" Condition="Exists('$(SimHubPath)log4net.dll')">
+      <HintPath>$(SimHubPath)log4net.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Images (noms de ressources inchanges : la page Button Box les charge sous ces noms) -->
+  <ItemGroup>
+    <EmbeddedResource Include="Modules\ButtonBox\box.png" LogicalName="Avix.ButtonBox.box.png" />
+    <EmbeddedResource Include="Modules\ButtonBox\logo_avix.png" LogicalName="Avix.ButtonBox.logo_avix.png" />
+    <EmbeddedResource Include="Resources\icone_avix.png" LogicalName="Avix.Suite.icone_avix.png" />
+  </ItemGroup>
+
+  <!-- Theme commun avix3d.com (Host/Theme.cs) : logo, icone du menu et polices du client.
+       NOMS D'ORIGINE DU PLUGIN LMU DASH SWITCHER (son code les charge tels quels : "avix_logo_600.png", "font.Orbitron-Black.ttf"...).
+       Ne pas renommer ; ne pas reutiliser ces noms pour une autre ressource (doublon = erreur de compilation). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\Theme\avix_logo_600.png" LogicalName="avix_logo_600.png" />
+    <EmbeddedResource Include="Resources\Theme\avix_icon24.png" LogicalName="avix_icon24.png" />
+    <EmbeddedResource Include="Resources\Theme\fonts\*.ttf" LogicalName="font.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Copie automatique dans SimHub apres compilation (SimHub doit etre ferme) -->
+  <Target Name="CopieDansSimHub" AfterTargets="Build" Condition="'$(CopyToSimHub)' != 'false'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(SimHubPath)" ContinueOnError="true" Condition="Exists('$(SimHubPath)')" />
+    <Message Importance="high" Text="AviX.dll copie dans $(SimHubPath) (si erreur : SimHub est ouvert, ou lancer Visual Studio en administrateur, ou utiliser 'Installer dans SimHub.bat')." Condition="Exists('$(SimHubPath)')" />
+    <Warning Text="ANCIEN PLUGIN PRESENT : $(SimHubPath)Avix.ButtonBox.dll - lance 'Installer dans SimHub.bat' pour le ranger (sinon le module Button Box reste en pause)." Condition="Exists('$(SimHubPath)Avix.ButtonBox.dll')" />
+    <Warning Text="ANCIEN PLUGIN PRESENT : $(SimHubPath)AvixBrakeCoach.dll - lance 'Installer dans SimHub.bat' pour le ranger." Condition="Exists('$(SimHubPath)AvixBrakeCoach.dll')" />
+    <Warning Text="ANCIEN PLUGIN PRESENT : $(SimHubPath)AvixTrackMap.dll - lance 'Installer dans SimHub.bat' pour le ranger." Condition="Exists('$(SimHubPath)AvixTrackMap.dll')" />
+    <Warning Text="ANCIEN PLUGIN PRESENT : $(SimHubPath)AvixLmuDashSwitcher.dll (LMU Dash Switcher) - lance 'Installer dans SimHub.bat' pour le ranger (sinon le module LMU Dash Switcher reste en pause)." Condition="Exists('$(SimHubPath)AvixLmuDashSwitcher.dll')" />
+  </Target>
+</Project>

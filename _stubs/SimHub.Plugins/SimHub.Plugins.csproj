@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk"><Import Project="..\common.props" />
+  <ItemGroup>
+    <Reference Include="..\bin\GameReaderCommon.dll" />
+    <Reference Include="..\bin\PresentationCore.dll" />
+    <Reference Include="..\bin\PresentationFramework.dll" />
+    <Reference Include="..\bin\Newtonsoft.Json.dll" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+</Project>

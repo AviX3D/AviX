@@ -1,0 +1,88 @@
+{
+  "PWMFanSettings": [
+    {
+      "PWMFANS_PIN": 9,
+      "PWMFANS_MIN_OUTPUT": 0,
+      "PWMFANS_MAX_OUTPUT": 1023,
+      "PWMFANS_RELAY_ENABLED": false,
+      "PWMFANS_RELAY_PIN": 1,
+      "PWMFANS_RELAY_DELAY": 2000,
+      "PWMFANS_RELAY_REVERSELOGIC": false
+    },
+    {
+      "PWMFANS_PIN": 10,
+      "PWMFANS_MIN_OUTPUT": 0,
+      "PWMFANS_MAX_OUTPUT": 1023,
+      "PWMFANS_RELAY_ENABLED": false,
+      "PWMFANS_RELAY_PIN": 2,
+      "PWMFANS_RELAY_DELAY": 2000,
+      "PWMFANS_RELAY_REVERSELOGIC": false
+    },
+    {
+      "PWMFANS_PIN": 11,
+      "PWMFANS_MIN_OUTPUT": 0,
+      "PWMFANS_MAX_OUTPUT": 1023,
+      "PWMFANS_RELAY_ENABLED": false,
+      "PWMFANS_RELAY_PIN": 3,
+      "PWMFANS_RELAY_DELAY": 2000,
+      "PWMFANS_RELAY_REVERSELOGIC": false
+    }
+  ],
+  "PWMFansCount": 0,
+  "FansController": 1,
+  "FansEnabled": false,
+  "MotorsEnabled": false,
+  "MotorsCount": 0,
+  "PWMFanSettingsEx": [],
+  "AutoVIDPIDRandomizerValue": 2059798982,
+  "Vid": 34951,
+  "Pid": 34832,
+  "AutoVid": 34950,
+  "AutoPid": 34602,
+  "CustomVIDPID": true,
+  "DEVICE_BRAND": "AVIX 3D",
+  "DEVICE_NAME": "AVIX Button Box",
+  "DEVICE_PICTURE_URL": "https://avix3d.com/D645FA65-FDB7-4A38-B087-9869C76E8294.png",
+  "SCREEN_AND_LEDS_RELATION": false,
+  "DEVICE_AUTODETECT_ALLOWED": true,
+  "ENABLE_UPLOAD_PROTECTION": false,
+  "UPLOAD_AVAILABLE_DELAY": 15000,
+  "DEVICE_DISCOVERY": 1,
+  "LedStripCount": 1,
+  "LedStrips": [
+    {
+      "LedCount": 32,
+      "DataPin": 2,
+      "RightToLeft": false,
+      "LedStripKind": 0,
+      "MaxBrightness": 80
+    },
+    {
+      "LedCount": 8,
+      "DataPin": 7,
+      "RightToLeft": false,
+      "LedStripKind": 0,
+      "MaxBrightness": 255
+    },
+    {
+      "LedCount": 8,
+      "DataPin": 8,
+      "RightToLeft": false,
+      "LedStripKind": 0,
+      "MaxBrightness": 255
+    },
+    {
+      "LedCount": 8,
+      "DataPin": 9,
+      "RightToLeft": false,
+      "LedStripKind": 0,
+      "MaxBrightness": 255
+    }
+  ],
+  "MatrixDefinition": {
+    "MatrixRotation": 0,
+    "DataPin": 6,
+    "MaxBrightness": 255,
+    "Layout": 0
+  }
+}

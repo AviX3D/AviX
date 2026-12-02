@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests ORIGINAUX du plugin AvixTrackMap (inchanges), executes sur la copie Core de la suite (aucune dependance SimHub / WPF). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>Avix.TrackMap.Tests</RootNamespace>
+    <NoWarn>$(NoWarn);CS8632</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\AviX\Modules\TrackMap\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Newtonsoft.Json : package NuGet normalement ; hors-ligne (verification Linux) on reutilise la DLL livree avec le SDK .NET -->
+    <Reference Include="Newtonsoft.Json" Condition="'$(UseSdkNewtonsoft)' == 'true'">
+      <HintPath>$(MSBuildToolsPath)\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" Condition="'$(UseSdkNewtonsoft)' != 'true'" />
+  </ItemGroup>
+</Project>

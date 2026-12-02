@@ -1,0 +1,38 @@
+<html><body style="margin:0;background:#0d0d0d"><svg xmlns="http://www.w3.org/2000/svg" width="1400" height="860" font-family="Rajdhani,Arial,sans-serif">
+<rect width="1400" height="860" fill="#0d0d0d"/>
+<defs><marker id="a" markerWidth="6" markerHeight="6" refX="5" refY="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#C1C107"/></marker></defs>
+<text x="40" y="52" font-size="30" font-weight="700" fill="#C1C107">AVIX WIND — INSTALLATION SUR LE CHÂSSIS</text>
+<!-- chassis (vue de face) -->
+<g stroke="#555" stroke-width="2" fill="#1c1c1c">
+<rect x="60" y="100" width="560" height="600" rx="4" fill="none" stroke="#777" stroke-width="3"/>
+<rect x="60" y="100" width="22" height="600" fill="#2a2a2a"/><rect x="598" y="100" width="22" height="600" fill="#2a2a2a"/>
+<rect x="60" y="100" width="560" height="22" fill="#2a2a2a"/><rect x="60" y="678" width="560" height="22" fill="#2a2a2a"/>
+</g>
+<text x="340" y="150" font-size="18" fill="#888" text-anchor="middle">Châssis profilé alu (vue de face, côté pilote)</text>
+<!-- écran / siège -->
+<rect x="150" y="190" width="380" height="110" rx="6" fill="#141414" stroke="#444"/><text x="340" y="252" font-size="20" fill="#666" text-anchor="middle">ÉCRAN / TRIPLE ÉCRAN</text>
+<rect x="250" y="400" width="180" height="230" rx="40" fill="#141414" stroke="#444"/><text x="340" y="520" font-size="20" fill="#666" text-anchor="middle">SIÈGE</text>
+<!-- ventilos -->
+<g fill="#111" stroke="#C1C107" stroke-width="3">
+<circle cx="220" cy="340" r="46"/><circle cx="460" cy="340" r="46"/></g>
+<g fill="#C1C107" font-size="26" font-weight="700" text-anchor="middle"><text x="220" y="349">G</text><text x="460" y="349">D</text></g>
+<text x="340" y="410" font-size="16" fill="#C1C107" text-anchor="middle" opacity="0"> </text>
+<text x="220" y="408" font-size="16" fill="#aaa" text-anchor="middle">D9</text><text x="460" y="408" font-size="16" fill="#aaa" text-anchor="middle">D10</text>
+<text x="340" y="740" font-size="16" fill="#888" text-anchor="middle">2 ventilos PC 4 fils, soufflant vers le pilote — G à gauche, D à droite</text>
+<!-- électronique -->
+<rect x="760" y="120" width="260" height="120" rx="8" fill="#141414" stroke="#C1C107" stroke-width="2"/><text x="890" y="170" font-size="26" font-weight="700" fill="#fff" text-anchor="middle">PC + SimHub</text><text x="890" y="205" font-size="18" fill="#aaa" text-anchor="middle">module Wind activé</text>
+<rect x="760" y="360" width="260" height="130" rx="8" fill="#141414" stroke="#C1C107" stroke-width="2"/><text x="890" y="410" font-size="26" font-weight="700" fill="#fff" text-anchor="middle">Arduino AVIX Wind</text><text x="890" y="445" font-size="17" fill="#aaa" text-anchor="middle">D9 · D10 = PWM · D4 = ALIM</text><text x="890" y="470" font-size="17" fill="#aaa" text-anchor="middle">sur le châssis, protégé</text>
+<rect x="1110" y="360" width="250" height="130" rx="8" fill="#141414" stroke="#888" stroke-width="2"/><text x="1235" y="410" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">Module ALIM</text><text x="1235" y="443" font-size="17" fill="#aaa" text-anchor="middle">MOSFET D4184 ou relais</text><text x="1235" y="468" font-size="17" fill="#aaa" text-anchor="middle">signal sur D4</text>
+<rect x="1110" y="600" width="250" height="110" rx="8" fill="#141414" stroke="#888" stroke-width="2"/><text x="1235" y="650" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">Alim 12 V</text><text x="1235" y="680" font-size="17" fill="#aaa" text-anchor="middle">des ventilos</text>
+<!-- liens -->
+<g stroke="#C1C107" stroke-width="4" fill="none" marker-end="url(#a)">
+<path d="M890 240V355"/><path d="M1020 425H1105" stroke="#888"/><path d="M1235 600V495" stroke="#888"/>
+<path d="M760 400H680V340H506" stroke-dasharray="8 6"/></g>
+<text x="905" y="305" font-size="20" fill="#C1C107">① USB-C EN PREMIER</text>
+<text x="1220" y="552" font-size="20" fill="#fff" text-anchor="end">② ALIM ENSUITE</text>
+<text x="560" y="328" font-size="16" fill="#aaa">câbles PWM</text><text x="1110" y="345" font-size="16" fill="#aaa">coupe le +12 V des ventilos</text>
+<!-- ordre -->
+<rect x="700" y="610" width="360" height="190" rx="8" fill="#141414" stroke="#444"/>
+<text x="720" y="645" font-size="22" font-weight="700" fill="#C1C107">BRANCHER</text><text x="720" y="672" font-size="19" fill="#fff">① USB-C   →   ② Alimentation</text>
+<text x="720" y="722" font-size="22" font-weight="700" fill="#C1C107">DÉBRANCHER</text><text x="720" y="749" font-size="19" fill="#fff">① Alimentation   →   ② USB-C</text>
+</svg></body></html>

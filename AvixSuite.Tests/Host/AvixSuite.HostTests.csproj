@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests de l'hote AviX : net48, executes avec mono contre le DLL de verification (../../_build/plugin) et les stubs. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>AvixSuite.HostTests</AssemblyName>
+    <FrameworkPathOverride>/usr/lib/mono/4.8-api</FrameworkPathOverride>
+    <EnableTargetingPackDownload>false</EnableTargetingPackDownload>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>$(MSBuildThisFileDirectory)../../_build/hosttests/</OutputPath>
+    <Plug>$(MSBuildThisFileDirectory)../../_build/plugin/</Plug>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- outil de mise a jour des profils : meme fichier que celui charge par MettreAJourProfils.ps1 -->
+    <Compile Include="../../outils/AvixProfileUpdater.cs" Link="AvixProfileUpdater.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(Plug)AviX.dll" />
+    <Reference Include="$(Plug)SimHub.Plugins.dll" />
+    <Reference Include="$(Plug)GameReaderCommon.dll" />
+    <Reference Include="$(Plug)SimHub.Logging.dll" />
+    <Reference Include="$(Plug)Newtonsoft.Json.dll" />
+    <Reference Include="$(Plug)PresentationCore.dll" />
+    <Reference Include="$(Plug)PresentationFramework.dll" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+  </ItemGroup>
+</Project>

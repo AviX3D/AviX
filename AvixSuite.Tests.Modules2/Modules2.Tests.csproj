@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests de la logique pure des modules AVIX Wind et AVIX LED Dash (aucune dependance SimHub / WPF). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>Avix.Modules2.Tests</RootNamespace>
+    <NoWarn>$(NoWarn);CS8632</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\AviX\Modules\Wind\Core\*.cs" Link="Wind\%(Filename)%(Extension)" />
+    <Compile Include="..\AviX\Modules\DashLeds\Core\*.cs" Link="DashLeds\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Newtonsoft.Json" Condition="'$(UseSdkNewtonsoft)' == 'true'">
+      <HintPath>$(MSBuildToolsPath)\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" Condition="'$(UseSdkNewtonsoft)' != 'true'" />
+  </ItemGroup>
+</Project>

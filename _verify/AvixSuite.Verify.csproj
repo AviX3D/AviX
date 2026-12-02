@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    VERIFICATION SOUS LINUX UNIQUEMENT (pas de pack WPF ni de NuGet ici).
+    Compile EXACTEMENT les memes fichiers que ../AviX/AviX.csproj, contre des stubs (../_stubs/bin) :
+    SimHub.Plugins, GameReaderCommon, SimHub.Logging, PresentationCore, PresentationFramework (stubs),
+    Newtonsoft.Json 5 (paquet Debian), WindowsBase / System.Xaml / System.Management / System (SerialPort) de Mono 4.8-api.
+    Le DLL produit ici ne doit JAMAIS aller dans SimHub.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>AviX</AssemblyName>
+    <RootNamespace>Avix.Suite</RootNamespace>
+    <LangVersion>7.3</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+    <FrameworkPathOverride>/usr/lib/mono/4.8-api</FrameworkPathOverride>
+    <EnableTargetingPackDownload>false</EnableTargetingPackDownload>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>$(MSBuildThisFileDirectory)../_build/plugin/</OutputPath>
+    <StubBin>$(MSBuildThisFileDirectory)../_stubs/bin/</StubBin>
+    <Src>$(MSBuildThisFileDirectory)../AviX/</Src>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Src)**/*.cs" Exclude="$(Src)obj/**;$(Src)bin/**" />
+    <EmbeddedResource Include="$(Src)Modules/ButtonBox/box.png" LogicalName="Avix.ButtonBox.box.png" />
+    <EmbeddedResource Include="$(Src)Modules/ButtonBox/logo_avix.png" LogicalName="Avix.ButtonBox.logo_avix.png" />
+    <EmbeddedResource Include="$(Src)Resources/icone_avix.png" LogicalName="Avix.Suite.icone_avix.png" />
+    <EmbeddedResource Include="$(Src)Resources/Theme/avix_logo_600.png" LogicalName="avix_logo_600.png" />
+    <EmbeddedResource Include="$(Src)Resources/Theme/avix_icon24.png" LogicalName="avix_icon24.png" />
+    <EmbeddedResource Include="$(Src)Resources/Theme/fonts/*.ttf" LogicalName="font.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(StubBin)SimHub.Plugins.dll" />
+    <Reference Include="$(StubBin)GameReaderCommon.dll" />
+    <Reference Include="$(StubBin)SimHub.Logging.dll" />
+    <Reference Include="$(StubBin)Newtonsoft.Json.dll" />
+    <Reference Include="$(StubBin)PresentationCore.dll" />
+    <Reference Include="$(StubBin)PresentationFramework.dll" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Management" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+</Project>
