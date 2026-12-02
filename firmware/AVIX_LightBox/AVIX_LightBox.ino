@@ -79,11 +79,13 @@ void handle(uint8_t b) {
 }
 
 void loop() {
-  uint32_t now = millis();
   while (Serial.available()) {
-    lastByteMs = now;
+    lastByteMs = millis();
     handle((uint8_t)Serial.read());
   }
+  // millis() relu ICI : lastFrameMs vient d'etre mis a jour dans handle() ; avec un "now" lu avant la boucle,
+  // now - lastFrameMs passait sous zero (= enorme en non signe) et la matrice etait eteinte juste apres chaque image.
+  uint32_t now = millis();
   if (state != IDLE && now - lastByteMs > BYTE_GAP_MS) state = IDLE;      // trame coupee
   if (!blank && now - lastFrameMs > TIMEOUT_MS) {                        // plus de SimHub : on eteint
     strip.clear(); strip.show(); blank = true;
