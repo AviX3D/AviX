@@ -23,7 +23,7 @@ namespace Avix.Suite
     [PluginName("AviX")]
     public class AviX : IPlugin, IDataPlugin, IWPFSettingsV2
     {
-        public const string Version = "0.1";
+        public const string Version = "1.0";
         const string GeneralKey = "General";
 
         public PluginManager PluginManager { get; set; }
