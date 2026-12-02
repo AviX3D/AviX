@@ -8,3 +8,5 @@ release/
 .vs/
 # PNG de verification regenere par verify.sh
 AvixSuite.Tests.Modules2/apercu_leds.png
+# dashboards du Lap Timer : livres dans la release, pas dans le depot (polices integrees)
+donnees/AvixLapTimer/Dashboards/*.simhubdash

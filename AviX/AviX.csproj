@@ -18,7 +18,7 @@
     <AssemblyTitle>AviX</AssemblyTitle>
     <Company>AVIX 3D</Company>
     <Product>AviX</Product>
-    <Version>1.0</Version>
+    <Version>1.1</Version>
     <!-- Dossier d'installation de SimHub (meme logique que le plugin Button Box) -->
     <SimHubPath Condition="'$(SimHubPath)' == '' And '$(SIMHUB_INSTALL_PATH)' != ''">$(SIMHUB_INSTALL_PATH)</SimHubPath>
     <SimHubPath Condition="'$(SimHubPath)' == ''">C:\Program Files (x86)\SimHub\</SimHubPath>
