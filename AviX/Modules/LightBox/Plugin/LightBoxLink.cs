@@ -76,6 +76,7 @@ namespace Avix.LightBox
                     var rgb = _frame();
                     _port.Write(LightBoxProtocol.EncodeFrame(rgb), 0, rgb.Length + 5);
                     WaitAck(150);
+                    Report(sw.ElapsedMilliseconds);
                     frames++;
                     if (sw.ElapsedMilliseconds - fpsAt >= 1000) { Fps = frames; frames = 0; fpsAt = sw.ElapsedMilliseconds; }
                     int rest = 33 - (int)(sw.ElapsedMilliseconds - t0);
@@ -92,6 +93,10 @@ namespace Avix.LightBox
             Close(true);
         }
 
+        // diagnostic : accuses recus de la carte (K = image affichee, E = image refusee, somme fausse)
+        public volatile int AckOk, AckBad, AckNone;
+        int _reports; long _reportAt;
+
         void WaitAck(int ms)
         {
             var sw = Stopwatch.StartNew();
@@ -102,10 +107,19 @@ namespace Avix.LightBox
                 {
                     var b = new byte[n];
                     _port.Read(b, 0, n);
-                    if (Array.IndexOf(b, (byte)'K') >= 0 || Array.IndexOf(b, (byte)'E') >= 0) return;
+                    if (Array.IndexOf(b, (byte)'K') >= 0) { AckOk++; return; }
+                    if (Array.IndexOf(b, (byte)'E') >= 0) { AckBad++; return; }
                 }
                 else Thread.Sleep(1);
             }
+            AckNone++;
+        }
+
+        void Report(long nowMs)
+        {
+            if (_reports >= 6 || nowMs - _reportAt < 5000) return;
+            _reportAt = nowMs; _reports++;
+            try { SuiteLog.Info("LightBox : images affichees " + AckOk + ", refusees (somme fausse) " + AckBad + ", sans reponse " + AckNone); } catch (Exception) { }
         }
 
         void Wait(int ms) { for (int t = 0; t < ms && _run && !_reconnect; t += 100) Thread.Sleep(100); }
