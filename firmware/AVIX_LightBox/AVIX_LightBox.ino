@@ -2,7 +2,7 @@
 //  AVIX LightBox - firmware AviX (pilotage direct par le plugin SimHub AviX, module LightBox, mode "Firmware AviX")
 //  Carte : Arduino Nano (ATmega328P). Matrices : 2 x WS2812B 8x8 en cascade (128 LED). Bibliotheque : Adafruit NeoPixel.
 //
-//  Protocole (500 000 bauds) :
+//  Protocole (115 200 bauds) :
 //    PC -> carte : "?\n"                                   -> "AVIXLIGHTBOX,1,128\n"
 //                  0xA5 0x5A <n_hi> <n_lo> R G B ... (n x 3) <somme 8 bits des RGB>
 //    carte -> PC : 'K' apres affichage, 'E' si la somme est fausse (image ignoree).
@@ -15,7 +15,7 @@
 
 #define PIN_DATA   6          // broche DATA des matrices (meme broche que dans la config Arduino de SimHub : a verifier)
 #define NUM_LEDS   128        // 2 matrices 8x8
-#define BAUD       500000UL
+#define BAUD       115200UL   // vitesse standard, fiable avec les Nano CH340
 #define TIMEOUT_MS 2000UL     // extinction sans image
 #define BYTE_GAP_MS 50UL      // trame abandonnee si trou > 50 ms
 

@@ -385,7 +385,7 @@ namespace Avix.LightBox.Core
     }
 
     /// <summary>
-    /// Protocole serie LightBox (firmware AviX, 500 000 bauds) :
+    /// Protocole serie LightBox (firmware AviX, 115 200 bauds) :
     ///   PC -> carte : "?\n"                                    -> "AVIXLIGHTBOX,1,&lt;nbLED&gt;\n"
     ///                 0xA5 0x5A &lt;n_hi&gt; &lt;n_lo&gt; R G B ... (n x 3 octets) &lt;somme 8 bits des RGB&gt;
     ///   carte -> PC : 'K' apres affichage d'une image (le PC attend 'K' avant d'envoyer la suivante :
@@ -397,7 +397,7 @@ namespace Avix.LightBox.Core
     {
         public const string HelloPrefix = "AVIXLIGHTBOX";
         public const int ProtocolVersion = 1;
-        public const int Baud = 500000;
+        public const int Baud = 115200;
         public const byte Sync1 = 0xA5, Sync2 = 0x5A;
 
         public static byte[] EncodeFrame(byte[] rgb)
