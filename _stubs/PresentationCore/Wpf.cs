@@ -27,6 +27,7 @@ namespace System.Windows
         public event RoutedEventHandler LostFocus;
         public event System.Windows.Input.MouseButtonEventHandler MouseLeftButtonDown;
         public event System.Windows.Input.MouseButtonEventHandler MouseRightButtonUp;
+        public event System.Windows.Input.MouseButtonEventHandler MouseRightButtonDown;
         public event System.Windows.Input.MouseEventHandler MouseMove;
         public event System.Windows.Input.KeyEventHandler KeyDown;
         public event System.Windows.Input.MouseWheelEventHandler MouseWheel;
@@ -37,6 +38,9 @@ namespace System.Windows
         public event System.Windows.Input.MouseEventHandler MouseEnter;
         public event System.Windows.Input.MouseEventHandler MouseLeave;
         public event System.Windows.Input.MouseButtonEventHandler MouseLeftButtonUp;
+        public event System.Windows.Input.MouseButtonEventHandler PreviewMouseLeftButtonDown;
+        public event System.Windows.Input.MouseButtonEventHandler PreviewMouseLeftButtonUp;
+        public event System.Windows.Input.MouseEventHandler LostMouseCapture;
         public bool IsEnabled { get; set; }
         public bool IsHitTestVisible { get; set; }
         public double Opacity { get; set; }

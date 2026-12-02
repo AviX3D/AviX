@@ -23,7 +23,7 @@ namespace Avix.Suite
     [PluginName("AviX")]
     public class AviX : IPlugin, IDataPlugin, IWPFSettingsV2
     {
-        public const string Version = "1.1";
+        public const string Version = "1.2";
         const string GeneralKey = "General";
 
         public PluginManager PluginManager { get; set; }
@@ -60,6 +60,7 @@ namespace Avix.Suite
                 new AvixLmuDash.AvixLmuDashPlugin(),                     // ancien AvixLmuDashSwitcher.dll v1.4.0
                 new Avix.LightBox.AvixLightBox(),                        // LightBox (matrice LED) : mode appareil SimHub ou firmware AviX
                 new Avix.LapTimer.AvixLapTimer(),                        // AviX Lap Timer (VoCore 4") : installe ses dashboards
+                new Avix.Drink.AvixDrink(),                              // AVIX Drink (pompe a boisson), remplace l'appli Windows
             };
         }
 
@@ -117,6 +118,8 @@ namespace Avix.Suite
                 if (m.IsPlaceholder || General.ModuleEnabled.ContainsKey(m.Id)) continue;
                 // Lap Timer (installe seulement des dashboards) et LightBox (mode Appareil SimHub par defaut : aucun port ouvert) : sans risque
                 bool on = m.Id == "ButtonBox" || m.Id == "LapTimer" || m.Id == "LightBox";
+                // Drink : actif d'office seulement si l'appli Windows AVIX Drink System a deja servi sur ce PC (sinon on ne sonde pas les ports COM)
+                if (m.Id == "Drink") { try { on = File.Exists(Avix.Drink.AvixDrink.AppSettingsPath); } catch (Exception) { } }
                 if (!on && m.LegacyType != null)
                 {
                     try { on = Directory.Exists(LegacySupport.CommonFolder) && Directory.GetFiles(LegacySupport.CommonFolder, m.LegacyType.Name + ".*.json").Length > 0; }

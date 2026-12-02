@@ -72,8 +72,7 @@ namespace Avix.LightBox
 
             // ---------------------------------------------------------------- scenes
             var sc = Kit.Section(page, "Ce qu'elle affiche");
-            sc.Children.Add(Kit.Hint("Par ordre de priorité : spotter, pit limiter, drapeau, zone rouge, puis rapport + shift lights (le rapport est remplacé par A / T quand l'ABS ou l'antipatinage agit)."));
-            sc.Children.Add(Kit.Check("Hors course : « AVIX 3D » qui défile", s.ShowIdle, v => { s.ShowIdle = v; save(); }));
+            sc.Children.Add(Kit.Hint("L'ordre de priorité se règle plus bas (Personnalisation). Le rapport + shift lights passent toujours en dernier (remplacé par A / T quand l'ABS ou l'antipatinage agit)."));
             sc.Children.Add(Kit.Check("ABS en action : lettre A orange à la place du rapport", s.ShowAbs, v => { s.ShowAbs = v; save(); }));
             sc.Children.Add(Kit.Check("Antipatinage (TC) en action : lettre T bleue", s.ShowTc, v => { s.ShowTc = v; save(); }));
             sc.Children.Add(Kit.Check("Drapeau jaune seulement quand je suis dans le secteur concerné (LMU / rFactor 2)", s.YellowMySectorOnly, v => { s.YellowMySectorOnly = v; save(); }));
@@ -102,6 +101,14 @@ namespace Avix.LightBox
             co.Children.Add(ColorRow("Pit limiter", () => s.PitColor, v => s.PitColor = v, save));
             co.Children.Add(ColorRow("Drapeau jaune", () => s.YellowColor, v => s.YellowColor = v, save));
             co.Children.Add(ColorRow("Drapeau bleu", () => s.BlueColor, v => s.BlueColor = v, save));
+            co.Children.Add(ColorRow("Drapeau blanc", () => s.WhiteColor, v => s.WhiteColor = v, save));
+            co.Children.Add(ColorRow("Drapeau vert", () => s.GreenColor, v => s.GreenColor = v, save));
+            co.Children.Add(ColorRow("Drapeau noir (affiché en)", () => s.BlackColor, v => s.BlackColor = v, save));
+            co.Children.Add(ColorRow("Drapeau orange", () => s.OrangeColor, v => s.OrangeColor = v, save));
+            co.Children.Add(ColorRow("ABS (lettre A)", () => s.AbsColor, v => s.AbsColor = v, save));
+            co.Children.Add(ColorRow("Antipatinage (lettre T)", () => s.TcColor, v => s.TcColor = v, save));
+
+            BuildCustom(page, s, save);
 
             // ---------------------------------------------------------------- cablage (firmware AviX)
             var cb = Kit.Section(page, "Câblage des matrices (mode Firmware AviX)");
@@ -123,6 +130,157 @@ namespace Avix.LightBox
             Loaded += (o, e) => _timer.Start();
             Unloaded += (o, e) => _timer.Stop();
             Refresh();
+        }
+
+        // ---------------------------------------------------------------- personnalisation : ecran hors course + ordre des scenes
+        string _pen = "#C1C107";
+        readonly Border[] _cells = new Border[LightBoxSettings.ImagePixels];
+        Border _penSwatch;
+
+        void BuildCustom(StackPanel page, LightBoxSettings s, Action save)
+        {
+            var cu = Kit.Section(page, "Personnalisation");
+            cu.Children.Add(Kit.Hint("Visible sur la LightBox en mode Firmware AviX (en mode Appareil SimHub, c'est le profil LED de SimHub qui dessine)."));
+
+            cu.Children.Add(Kit.Text("Hors course (jeu fermé, menus)"));
+            var idle = new ComboBox { Width = 260 };
+            idle.Items.Add("Texte qui défile"); idle.Items.Add("Mon dessin"); idle.Items.Add("Rien (éteinte)");
+            idle.SelectedIndex = !s.ShowIdle ? 2 : (int)s.IdleMode;
+            cu.Children.Add(Kit.Row("Afficher", idle));
+
+            var textBox = new StackPanel();
+            textBox.Children.Add(Kit.Row("Texte", Kit.Str(() => s.IdleText, v => s.IdleText = v, save, 220)));
+            textBox.Children.Add(Kit.Hint("Lettres sans accent, chiffres et ! ? . : / + - ' (les accents sont retirés). Ex. : ton pseudo, ton numéro, ton équipe."));
+            textBox.Children.Add(Kit.Row("Vitesse de défilement (0 = fixe)", new Gauge(() => s.IdleSpeed, v => s.IdleSpeed = v, save, 0, 30, 1, "col/s")));
+            textBox.Children.Add(ColorRow("Couleur du texte", () => s.IdleColor, v => s.IdleColor = v, save));
+            cu.Children.Add(textBox);
+
+            var imgBox = new StackPanel();
+            imgBox.Children.Add(Kit.Hint("Clic gauche (ou glisser) : peindre avec la couleur choisie. Clic droit : effacer. Le dessin fait 16 × 8 (seulement les 8 colonnes de gauche avec une seule matrice)."));
+            var grid = new Canvas { Width = 16 * 22, Height = 8 * 22, Background = Kit.B(Color.FromRgb(0x08, 0x08, 0x08)), Cursor = System.Windows.Input.Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left };
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 16; x++)
+                {
+                    var cell = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(3), IsHitTestVisible = false };
+                    Canvas.SetLeft(cell, x * 22 + 1 + (x >= 8 ? 0 : 0)); Canvas.SetTop(cell, y * 22 + 1);
+                    grid.Children.Add(cell);
+                    _cells[y * 16 + x] = cell;
+                }
+            bool painting = false, erasing = false;
+            Action<System.Windows.Input.MouseEventArgs> paint = e =>
+            {
+                var p = e.GetPosition(grid);
+                int px = (int)(p.X / 22), py = (int)(p.Y / 22);
+                if (px < 0 || px >= 16 || py < 0 || py >= 8) return;
+                s.SetImagePixel(px, py, erasing ? Rgb.Off : Rgb.Parse(_pen, Rgb.Off));
+                PaintCells(s);
+            };
+            grid.MouseLeftButtonDown += (o, e) => { painting = true; erasing = false; grid.CaptureMouse(); paint(e); e.Handled = true; };
+            grid.MouseRightButtonDown += (o, e) => { painting = true; erasing = true; grid.CaptureMouse(); paint(e); e.Handled = true; };
+            grid.MouseMove += (o, e) => { if (painting) paint(e); };
+            System.Windows.Input.MouseButtonEventHandler up = (o, e) => { if (!painting) return; painting = false; grid.ReleaseMouseCapture(); save(); };
+            grid.MouseLeftButtonUp += up; grid.MouseRightButtonUp += up;
+            imgBox.Children.Add(new Border { Padding = new Thickness(6), Background = Kit.B(Color.FromRgb(0x08, 0x08, 0x08)), CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Left, Child = grid, Margin = new Thickness(0, 4, 0, 6) });
+
+            var pal = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
+            foreach (var hex in new[] { "#C1C107", "#FFFFFF", "#FF2020", "#FF8C00", "#FFD000", "#00DC3C", "#00C8FF", "#2060FF", "#A040FF", "#FF40A0" })
+            {
+                string h = hex; var c = Rgb.Parse(h, Rgb.Off);
+                var sw = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 6, 0), Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)), Cursor = System.Windows.Input.Cursors.Hand, ToolTip = h };
+                sw.MouseLeftButtonDown += (o, e) => { _pen = h; ShowPen(); };
+                pal.Children.Add(sw);
+            }
+            imgBox.Children.Add(pal);
+            _penSwatch = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(3), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            var penRow = new StackPanel { Orientation = Orientation.Horizontal };
+            penRow.Children.Add(Kit.Str(() => _pen, v => { var c = Rgb.Parse(v, new Rgb(1, 1, 1)); if (!(c.R == 1 && c.G == 1 && c.B == 1)) _pen = c.Hex; }, ShowPen, 90));
+            penRow.Children.Add(_penSwatch);
+            imgBox.Children.Add(Kit.Row("Couleur du pinceau", penRow));
+            var ib = new WrapPanel();
+            ib.Children.Add(Kit.Btn("Tout effacer", () => { s.IdleImage = ""; s.Sanitize(); PaintCells(s); save(); }));
+            ib.Children.Add(Kit.Btn("Tout remplir", () => { var c = Rgb.Parse(_pen, Rgb.Off); for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) s.SetImagePixel(x, y, c); PaintCells(s); save(); }));
+            ib.Children.Add(Kit.Btn("Partir du texte", () =>
+            {
+                var t = new LightBoxSettings { Panels = 2, IdleMode = LightBoxIdleMode.Text, IdleText = s.IdleText, IdleSpeed = 0, IdleColor = s.IdleColor };
+                t.Sanitize();
+                var fr = LightBoxRenderer.Render(new LightBoxInput { GameRunning = false }, t);
+                for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) s.SetImagePixel(x, y, fr[x, y]);
+                PaintCells(s); save();
+            }));
+            imgBox.Children.Add(ib);
+            imgBox.Children.Add(Kit.Check("Le dessin respire (pulsation lente)", s.IdleImageBlink, v => { s.IdleImageBlink = v; save(); }));
+            cu.Children.Add(imgBox);
+
+            Action showIdle = () =>
+            {
+                textBox.Visibility = s.ShowIdle && s.IdleMode == LightBoxIdleMode.Text ? Visibility.Visible : Visibility.Collapsed;
+                imgBox.Visibility = s.ShowIdle && s.IdleMode == LightBoxIdleMode.Image ? Visibility.Visible : Visibility.Collapsed;
+            };
+            idle.SelectionChanged += (o, e) =>
+            {
+                if (idle.SelectedIndex < 0) return;
+                s.ShowIdle = idle.SelectedIndex != 2;
+                if (idle.SelectedIndex < 2) s.IdleMode = (LightBoxIdleMode)idle.SelectedIndex;
+                save(); showIdle();
+            };
+            showIdle(); PaintCells(s); ShowPen();
+
+            // ordre des scenes
+            cu.Children.Add(new Border { Height = 14 });
+            cu.Children.Add(Kit.Text("Ordre de priorité en course (la 1re l'emporte quand plusieurs arrivent en même temps)"));
+            var prio = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            cu.Children.Add(prio);
+            Action fill = null;
+            fill = () =>
+            {
+                prio.Children.Clear();
+                for (int i = 0; i < s.Priority.Count; i++)
+                {
+                    int k = i;
+                    var r = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+                    var l = Kit.Text((i + 1) + ". " + SceneName(s.Priority[i])); l.Width = 230;
+                    r.Children.Add(l);
+                    var upB = Kit.Btn("▲", () => { if (k > 0) { var t = s.Priority[k]; s.Priority[k] = s.Priority[k - 1]; s.Priority[k - 1] = t; save(); fill(); } });
+                    var dnB = Kit.Btn("▼", () => { if (k < s.Priority.Count - 1) { var t = s.Priority[k]; s.Priority[k] = s.Priority[k + 1]; s.Priority[k + 1] = t; save(); fill(); } });
+                    upB.Margin = dnB.Margin = new Thickness(0, 0, 6, 0);
+                    upB.IsEnabled = k > 0; dnB.IsEnabled = k < s.Priority.Count - 1;
+                    r.Children.Add(upB); r.Children.Add(dnB);
+                    prio.Children.Add(r);
+                }
+                var last = Kit.Hint((s.Priority.Count + 1) + ". Rapport + shift lights (toujours en dernier)");
+                prio.Children.Add(last);
+            };
+            fill();
+            cu.Children.Add(Kit.Btn("Ordre par défaut", () => { s.Priority = new System.Collections.Generic.List<string>(LightBoxSettings.DefaultPriority); save(); fill(); }));
+        }
+
+        static string SceneName(string id)
+        {
+            switch (id)
+            {
+                case "Spotter": return "Voiture à gauche / à droite";
+                case "PitLimiter": return "Pit limiter";
+                case "Flag": return "Drapeaux";
+                case "Redline": return "Zone rouge";
+                default: return id;
+            }
+        }
+
+        void ShowPen()
+        {
+            if (_penSwatch == null) return;
+            var c = Rgb.Parse(_pen, Rgb.Off);
+            _penSwatch.Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B));
+        }
+
+        void PaintCells(LightBoxSettings s)
+        {
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 16; x++)
+                {
+                    var c = s.ImagePixel(x, y);
+                    _cells[y * 16 + x].Background = c.IsOff ? Kit.B(Color.FromRgb(0x1A, 0x1A, 0x1A)) : new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B));
+                }
         }
 
         static StackPanel ColorRow(string label, Func<string> get, Action<string> set, Action save)
@@ -171,7 +329,7 @@ namespace Avix.LightBox
                 switch (f.Scene)
                 {
                     case LightBoxScene.Off: scene = "Éteinte (LightBox désactivée)"; break;
-                    case LightBoxScene.Idle: scene = _m.Settings.ShowIdle ? "Hors course (AVIX 3D qui défile)" : "En attente du jeu (éteinte)"; break;
+                    case LightBoxScene.Idle: scene = !_m.Settings.ShowIdle ? "En attente du jeu (éteinte)" : _m.Settings.IdleMode == LightBoxIdleMode.Image ? "Hors course (ton dessin)" : "Hors course (« " + _m.Settings.IdleText + " »)"; break;
                     case LightBoxScene.Flag: scene = "Drapeau " + f.Flag.ToLowerInvariant(); break;
                     case LightBoxScene.PitLimiter: scene = "Pit limiter"; break;
                     case LightBoxScene.Spotter: scene = "Spotter"; break;

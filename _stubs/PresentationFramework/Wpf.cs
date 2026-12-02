@@ -24,6 +24,7 @@ namespace System.Windows
         public System.Windows.Input.Cursor Cursor { get; set; }
         public object ToolTip { get; set; }
         public object Tag { get; set; }
+        public DependencyObject Parent { get { return null; } }
         public event RoutedEventHandler Loaded;
         public event RoutedEventHandler Unloaded;
     }

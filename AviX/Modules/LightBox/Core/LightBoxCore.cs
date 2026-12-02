@@ -11,6 +11,7 @@ using System.Text;
 namespace Avix.LightBox.Core
 {
     public enum LightBoxMode { SimHubDevice = 0, AviXFirmware = 1 }
+    public enum LightBoxIdleMode { Text = 0, Image = 1 }
 
     public struct Rgb
     {
@@ -57,6 +58,14 @@ namespace Avix.LightBox.Core
         public bool YellowMySectorOnly = true;  // drapeau jaune seulement quand je suis dans le secteur concerne (si le jeu le donne)
         public bool ShowIdle = true;            // hors course : "AVIX 3D" qui defile (montre que la LightBox est vivante)
         public string IdleColor = "#C1C107";
+        // ---- personnalisation (v1.2)
+        public LightBoxIdleMode IdleMode = LightBoxIdleMode.Text;
+        public string IdleText = "AVIX 3D";     // texte qui defile hors course (lettres, chiffres, ! . : / + - ? ')
+        public double IdleSpeed = 8;            // colonnes par seconde (0 = fixe, centre)
+        public string IdleImage = "";           // dessin perso 16 x 8 : 128 couleurs "RRGGBB" a la suite ("000000" = eteinte)
+        public bool IdleImageBlink = false;     // le dessin clignote doucement
+        public List<string> Priority;           // ordre des scenes prioritaires (le rapport passe toujours en dernier) ; null = defaut (rempli par Sanitize : pas de liste doublee par Newtonsoft)
+        public static readonly string[] DefaultPriority = { "Spotter", "PitLimiter", "Flag", "Redline" };
         public bool ShowGear = true, ShowShift = true, ShowFlags = true, ShowSpotter = true, ShowPitLimiter = true, ShowRedline = true;
         public double ShiftStartPct = 80;       // les shift lights commencent a s'allumer
         public double ShiftPct = 95;            // moment ideal pour passer (tout en bleu)
@@ -83,6 +92,46 @@ namespace Avix.LightBox.Core
             RedlinePct = Clamp(RedlinePct, ShiftPct, 101);
             if (Port == null) Port = "";
             if (!Enum.IsDefined(typeof(LightBoxMode), Mode)) Mode = LightBoxMode.SimHubDevice;
+            if (!Enum.IsDefined(typeof(LightBoxIdleMode), IdleMode)) IdleMode = LightBoxIdleMode.Text;
+            if (IdleText == null) IdleText = "AVIX 3D";
+            if (IdleText.Length > 60) IdleText = IdleText.Substring(0, 60);
+            IdleSpeed = Clamp(IdleSpeed, 0, 30);
+            IdleImage = CleanImage(IdleImage);
+            // ordre des scenes : chaque scene connue une seule fois (JSON abime, ancienne version, doublon apres fusion de listes)
+            var ok = new List<string>();
+            if (Priority != null) foreach (var p in Priority) if (p != null && Array.IndexOf(DefaultPriority, p) >= 0 && !ok.Contains(p)) ok.Add(p);
+            foreach (var p in DefaultPriority) if (!ok.Contains(p)) ok.Add(p);
+            Priority = ok;
+        }
+
+        public const int ImagePixels = 16 * 8;
+
+        public static string CleanImage(string img)
+        {
+            var sb = new System.Text.StringBuilder(ImagePixels * 6);
+            string h = img ?? "";
+            for (int i = 0; i < ImagePixels; i++)
+            {
+                string px = h.Length >= (i + 1) * 6 ? h.Substring(i * 6, 6) : "000000";
+                int n;
+                if (!int.TryParse(px, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out n)) px = "000000";
+                sb.Append(px.ToUpperInvariant());
+            }
+            return sb.ToString();
+        }
+
+        public Rgb ImagePixel(int x, int y)
+        {
+            if (x < 0 || x >= 16 || y < 0 || y >= 8 || IdleImage == null || IdleImage.Length < ImagePixels * 6) return Rgb.Off;
+            return Rgb.Parse(IdleImage.Substring((y * 16 + x) * 6, 6), Rgb.Off);
+        }
+
+        public void SetImagePixel(int x, int y, Rgb c)
+        {
+            if (x < 0 || x >= 16 || y < 0 || y >= 8) return;
+            IdleImage = CleanImage(IdleImage);
+            int i = (y * 16 + x) * 6;
+            IdleImage = IdleImage.Substring(0, i) + c.Hex.Substring(1) + IdleImage.Substring(i + 6);
         }
 
         static double Clamp(double v, double lo, double hi) { return double.IsNaN(v) ? lo : (v < lo ? lo : (v > hi ? hi : v)); }
@@ -147,7 +196,45 @@ namespace Avix.LightBox.Core
             { 'D', new byte[] { 0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C } },
             { 'T', new byte[] { 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 } },
             { ' ', new byte[] { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } },
+            { 'B', new byte[] { 0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E } },
+            { 'C', new byte[] { 0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E } },
+            { 'E', new byte[] { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F } },
+            { 'F', new byte[] { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10 } },
+            { 'G', new byte[] { 0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F } },
+            { 'H', new byte[] { 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 } },
+            { 'J', new byte[] { 0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C } },
+            { 'K', new byte[] { 0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11 } },
+            { 'L', new byte[] { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F } },
+            { 'M', new byte[] { 0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11 } },
+            { 'O', new byte[] { 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E } },
+            { 'Q', new byte[] { 0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D } },
+            { 'S', new byte[] { 0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E } },
+            { 'U', new byte[] { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E } },
+            { 'W', new byte[] { 0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0A } },
+            { 'Y', new byte[] { 0x11, 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04 } },
+            { 'Z', new byte[] { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F } },
+            { '!', new byte[] { 0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04 } },
+            { '?', new byte[] { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x00, 0x04 } },
+            { '.', new byte[] { 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C } },
+            { ':', new byte[] { 0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x00 } },
+            { '/', new byte[] { 0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10 } },
+            { '+', new byte[] { 0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00 } },
+            { '\'', new byte[] { 0x04, 0x04, 0x08, 0x00, 0x00, 0x00, 0x00 } },
         };
+
+        /// <summary>Texte pret a afficher : majuscules, accents retires, caracteres inconnus remplaces par une espace.</summary>
+        public static string CleanText(string t)
+        {
+            var norm = (t ?? "").Normalize(System.Text.NormalizationForm.FormD);
+            var sb = new System.Text.StringBuilder();
+            foreach (char ch in norm)
+            {
+                if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+                char u = char.ToUpperInvariant(ch);
+                sb.Append(Font.ContainsKey(u) ? u : ' ');
+            }
+            return sb.ToString();
+        }
 
         public static LightBoxFrame Render(LightBoxInput d, LightBoxSettings s)
         {
@@ -156,34 +243,68 @@ namespace Avix.LightBox.Core
             if (!d.GameRunning) { f.Scene = LightBoxScene.Idle; if (s.ShowIdle) DrawIdle(f, d.Time, s); return f; }
             bool blink = ((int)Math.Floor(d.Time * 6)) % 2 == 0;      // 3 Hz
 
-            if (s.ShowSpotter && (d.SpotterLeft || d.SpotterRight)) { DrawSpotter(f, d, s, blink); return f; }
-            if (s.ShowPitLimiter && d.PitLimiter) { DrawPit(f, d, s); return f; }
-            string flag = s.ShowFlags ? CurrentFlag(d, s) : "";
-            if (flag != "") { DrawFlag(f, flag, d, s, blink); return f; }
-            if (s.ShowRedline && d.RpmPct >= s.RedlinePct && !d.Paused)
+            var order = s.Priority != null && s.Priority.Count > 0 ? s.Priority : new List<string>(LightBoxSettings.DefaultPriority);
+            foreach (var scene in order)
             {
-                f.Scene = LightBoxScene.Redline;
-                if (blink) f.Fill(Rgb.Parse(s.ShiftHighColor, new Rgb(255, 32, 32)));
-                return f;
+                switch (scene)
+                {
+                    case "Spotter":
+                        if (s.ShowSpotter && (d.SpotterLeft || d.SpotterRight)) { DrawSpotter(f, d, s, blink); return f; }
+                        break;
+                    case "PitLimiter":
+                        if (s.ShowPitLimiter && d.PitLimiter) { DrawPit(f, d, s); return f; }
+                        break;
+                    case "Flag":
+                        string flag = s.ShowFlags ? CurrentFlag(d, s) : "";
+                        if (flag != "") { DrawFlag(f, flag, d, s, blink); return f; }
+                        break;
+                    case "Redline":
+                        if (s.ShowRedline && d.RpmPct >= s.RedlinePct && !d.Paused)
+                        {
+                            f.Scene = LightBoxScene.Redline;
+                            if (blink) f.Fill(Rgb.Parse(s.ShiftHighColor, new Rgb(255, 32, 32)));
+                            return f;
+                        }
+                        break;
+                }
             }
             DrawGear(f, d, s, blink);
             return f;
         }
 
-        /// <summary>Hors course : "AVIX 3D" qui defile, couleur AVIX attenuee.</summary>
+        /// <summary>Hors course : texte perso qui defile (par defaut "AVIX 3D"), ou dessin perso.</summary>
         static void DrawIdle(LightBoxFrame f, double time, LightBoxSettings s)
         {
-            const string text = "AVIX 3D   ";
-            var c = Rgb.Parse(s.IdleColor, new Rgb(193, 193, 7)).Scale(0.6);
-            int total = text.Length * 6;
-            int off = (int)Math.Floor(time * 8) % total;          // 8 colonnes / s
-            for (int x = 0; x < f.Width; x++)
+            if (s.IdleMode == LightBoxIdleMode.Image)
             {
-                int col = (x + off) % total, ch = col / 6, cx = col % 6;
-                byte[] g;
-                if (cx >= 5 || !Font.TryGetValue(text[ch], out g)) continue;
-                for (int y = 0; y < 7; y++) if ((g[y] & (0x10 >> cx)) != 0) f[x, y] = c;
+                double k = s.IdleImageBlink ? 0.55 + 0.45 * Math.Cos(time * Math.PI) : 1;   // respiration lente (2 s)
+                for (int y = 0; y < f.Height; y++)
+                    for (int x = 0; x < f.Width; x++) f[x, y] = s.ImagePixel(x, y).Scale(k);
+                return;
             }
+            string clean = CleanText(s.IdleText).TrimEnd();
+            if (clean.Trim() == "") return;
+            var c = Rgb.Parse(s.IdleColor, new Rgb(193, 193, 7)).Scale(0.6);
+            int textW = clean.Length * 6 - 1;
+            if (s.IdleSpeed <= 0)
+            {   // fixe, centre (coupe si trop long)
+                int x0 = Math.Max(0, (f.Width - textW) / 2);
+                for (int x = 0; x < f.Width; x++) Column(f, clean, x - x0, x, c);
+                return;
+            }
+            string text = clean + "   ";
+            int total = text.Length * 6;
+            int off = (int)Math.Floor(time * s.IdleSpeed) % total;
+            for (int x = 0; x < f.Width; x++) Column(f, text, (x + off) % total, x, c);
+        }
+
+        static void Column(LightBoxFrame f, string text, int col, int x, Rgb c)
+        {
+            if (col < 0) return;
+            int ch = col / 6, cx = col % 6;
+            byte[] g;
+            if (ch >= text.Length || cx >= 5 || !Font.TryGetValue(text[ch], out g)) return;
+            for (int y = 0; y < 7; y++) if ((g[y] & (0x10 >> cx)) != 0) f[x, y] = c;
         }
 
         /// <summary>Drapeau prioritaire (noir &gt; bleu &gt; jaune &gt; blanc &gt; vert &gt; damier &gt; orange) ou "".</summary>

@@ -262,8 +262,13 @@ Deux modes, au choix :
 | **Appareil SimHub** (par défaut) | LightBox déjà vendues, firmware SimHub d'origine | N'ouvre **aucun port**. La LightBox reste pilotée par son appareil Arduino et son profil LED dans SimHub, rien ne change. AviX publie en plus `AviX.LightBox.Scene`, `Rapport`, `ShiftLeds` (0-8), `Drapeau`, `CouleurDrapeau`, `SpotterGauche`, `SpotterDroite`, `PitLimiter`, `ZoneRouge`, utilisables dans ce profil. |
 | **Firmware AviX** | nouvelles LightBox, ou après reflash | AviX dessine l'image et l'envoie en USB (≈30 images/s). Flasher `firmware\AVIX_LightBox\AVIX_LightBox.ino` (Arduino IDE, carte Nano, bibliothèque **Adafruit NeoPixel**, DATA sur **D6** à vérifier), puis **désactiver l'appareil Arduino de la LightBox dans SimHub** (sinon le port COM est pris). Câblage réglable dans l'onglet (1 ou 2 matrices, rotation, serpentin, inversion, miroir) avec la **mire de test**. |
 
-Priorité des scènes : spotter > pit limiter > drapeau > zone rouge > rapport + shift lights. Actions : `AviX.LightBox.ToggleLightBox`, `AviX.LightBox.Test`.
+Priorité des scènes (par défaut) : spotter > pit limiter > drapeau > zone rouge > rapport + shift lights. Actions : `AviX.LightBox.ToggleLightBox`, `AviX.LightBox.Test`.
 À vérifier dans le vrai SimHub : les propriétés spotter (`SpotterCarLeft` / `SpotterCarRight`) ; si elles n'existent pas dans ton jeu, la scène spotter ne s'affiche simplement jamais.
+
+**Personnalisation** (v1.2, carte « Personnalisation » de l'onglet, mode Firmware AviX) :
+- hors course : **texte qui défile** (ton texte, sa vitesse de 0 = fixe à 30 colonnes/s, sa couleur), **ton dessin** 16×8 peint à la souris (clic gauche peindre, clic droit effacer, palette, « Partir du texte », option « respire »), ou rien ;
+- **ordre de priorité** des scènes en course (▲ ▼), le rapport + shift lights restant en dernier ;
+- couleurs de tous les drapeaux, de l'ABS (A) et de l'antipatinage (T).
 
 ## 7e. Lap Timer (écran VoCore 4")
 
@@ -275,6 +280,19 @@ Le Lap Timer reste un écran VoCore piloté par SimHub (Dash Studio). Le module 
 - l'onglet liste les dashboards du pack (installé / pas installé) avec les boutons « Installer ce qui manque » et « Réinstaller tout ».
 
 Pour ajouter ou mettre à jour un dashboard du Lap Timer : exporte-le depuis Dash Studio (`.simhubdash`), mets-le dans `donnees\AvixLapTimer\Dashboards`, puis publie une nouvelle version.
+
+## 7f. Drink (box AVIX Drink)
+
+Le module **Drink** remplace l'appli Windows « AVIX Drink System » : SimHub pilote directement la pompe. **Ferme et désinstalle l'appli** (elle garderait le port de la box).
+
+- **Activé d'office** seulement si l'appli a déjà servi sur ce PC (ses réglages `%APPDATA%\AVIX3D\drink_settings.json` existent) ; ils sont **repris tout seuls** : bouton, mode, dose, débit, calibration, rappel, compteur du jour. Sinon : onglet Général > Drink.
+- **Box** : trouvée toute seule (elle se présente en « AVIX DRINK SYSTEM »). AviX n'écrit que sur un port qui s'est présenté (pas de commande envoyée aux Arduino des autres produits) et ne touche jamais aux ports des modules Wind / LightBox / Button Box. Firmware V2 (débit, battement) et ancien V1 reconnus. « Port imposé » seulement pour une très vieille box muette.
+- **Bouton pour boire** : « Choisir le bouton » puis appuie sur le bouton du volant / button box / pédalier (lu en direct par DirectInput, comme l'appli) ou une touche du clavier ; Échap annule. Fonctionne jeu au premier plan. Ou bien les actions SimHub `AviX.Drink.Boire`, `AviX.Drink.Stop`, `AviX.Drink.Purger`.
+- **Modes** : une dose par appui (0,5 à 15 s, un 2e appui coupe) ou tant que j'appuie (20 s max). Débit 25-100 %. Coupure de sécurité 20 s (plugin + box).
+- **Pompe** : tester une dose, amorcer (maintenir le clic, 20 s max), purger (3 s à l'envers puis 10 s d'attente), STOP. Le bouton du capot marche toujours.
+- **Calibration** : 10 s de pompage dans un verre doseur, puis la quantité en ml → compteurs en ml.
+- **Hydratation** : gorgées et ml de la session et du jour ; rappel « pense à boire » après N minutes sans gorgée (son Windows + propriété `AviX.Drink.PenseABoire` 10 s, à afficher sur un dashboard).
+- Propriétés `AviX.Drink.*` : `Connecte`, `Port`, `Firmware`, `Pompe` (Arret / Marche / Purge), `Source`, `Mode`, `DoseS`, `Progression`, `GorgeesSession`, `MlSession`, `GorgeesJour`, `MlJour`, `SecondesJour`, `PenseABoire`, `Declencheur`.
 
 ## 8. Dépannage
 

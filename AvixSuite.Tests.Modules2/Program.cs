@@ -24,7 +24,7 @@ static class Program
         if (args.Length == 2 && args[0] == "--preview") { Preview(args[1]); return 0; }
         WindDefaultsTests(); WindSpeedTests(); WindBendForcedCorrTests(); WindProtocolTests();
         LayoutTests(); ShiftTests(); PriorityTests(); BlinkTests(); StartupTests(); EngineTests(); AnyLedCountTests(); JsonTests();
-        LightBoxTests();
+        LightBoxTests(); LightBoxCustomTests.Run(); DrinkTests.Run();
         return T.Result();
     }
 
