@@ -425,8 +425,17 @@ static class Program
         T.Ok(LB.LightBoxRenderer.GearChar("0") == 'N' && LB.LightBoxRenderer.GearChar("-1") == 'R' && LB.LightBoxRenderer.GearChar("7") == '7' && LB.LightBoxRenderer.GearChar("") == '-', "LightBox : rapports N / R / chiffres");
 
         // fil : luminosite + protocole
-        var w = LB.LightBoxLayout.ToWire(ff, s);
+        var big = LBS(); big.MaxMilliamps = 10000;
+        var w = LB.LightBoxLayout.ToWire(ff, big);
         T.Ok(w.Length == 384 && w[0] == (byte)Math.Round(255 * 0.40) && w[1] == (byte)Math.Round(208 * 0.40), "LightBox : image envoyee avec la luminosite (40 %)");
+        var wl = LB.LightBoxLayout.ToWire(ff, s); double ma = 0; foreach (var b in wl) ma += b / 255.0 * 20;
+        T.Ok(ma <= 501 && ma > 450, "LightBox : jaune plein ecran limite a 500 mA (" + Math.Round(ma) + " mA)");
+        var fz = LBI(); fz.Blue = true; fz.Time = 0.2; T.Ok(LB.LightBoxRenderer.Render(fz, s).LitCount == 0, "LightBox : drapeau bleu completement eteint pendant le clignotement");
+        var ab = LBI("4", 50); ab.AbsActive = true; T.Ok(LB.LightBoxRenderer.Render(ab, s).Scene == LB.LightBoxScene.Abs, "LightBox : ABS en action = A");
+        var tcx = LBI("4", 50); tcx.TcActive = true; T.Ok(LB.LightBoxRenderer.Render(tcx, s).Scene == LB.LightBoxScene.Tc, "LightBox : antipatinage = T");
+        var ys = LBI(); ys.Yellow = true; ys.YellowInMySector = false; T.Ok(LB.LightBoxRenderer.Render(ys, s).Scene == LB.LightBoxScene.Gear, "LightBox : jaune ailleurs sur la piste = pas de drapeau");
+        ys.YellowInMySector = true; T.Ok(LB.LightBoxRenderer.Render(ys, s).Flag == "Jaune", "LightBox : jaune dans mon secteur = drapeau");
+        var ya = LBS(); ya.YellowMySectorOnly = false; ys.YellowInMySector = false; T.Ok(LB.LightBoxRenderer.Render(ys, ya).Flag == "Jaune", "LightBox : option decochee = jaune partout");
         var fr = LB.LightBoxProtocol.EncodeFrame(w);
         int sum = 0; foreach (var b in w) sum += b;
         T.Ok(fr.Length == 389 && fr[0] == 0xA5 && fr[1] == 0x5A && fr[2] == 0 && fr[3] == 128 && fr[388] == (byte)sum, "LightBox : trame A5 5A + nombre + RGB + somme");

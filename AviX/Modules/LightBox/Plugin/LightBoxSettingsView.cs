@@ -57,6 +57,8 @@ namespace Avix.LightBox
                 "2. Dans SimHub, désactive l'appareil Arduino de la LightBox (sinon le port COM est déjà pris).  3. Choisis ce mode : AviX trouve la carte tout seul."));
             _avixBox.Children.Add(Kit.Row("Port COM (vide = automatique)", Kit.Str(() => s.Port, v => s.Port = v, () => { save(); m.Reconnect(); }, 90)));
             _avixBox.Children.Add(Kit.Row("Luminosité", new Gauge(() => s.Brightness, v => s.Brightness = v, save, 1, 100, 1, "%")));
+            _avixBox.Children.Add(Kit.Row("Courant maximum", new Gauge(() => s.MaxMilliamps, v => s.MaxMilliamps = v, save, 100, 3000, 50, "mA")));
+            _avixBox.Children.Add(Kit.Hint("Plein écran blanc à 100 % = environ 3,8 A pour 64 LED : ça chauffe et l'USB coupe. L'image est assombrie automatiquement au-delà du courant maximum (500 mA = port USB). 30-40 % de luminosité suffit largement."));
             _avixBox.Children.Add(Kit.Btn("Reconnecter", () => m.Reconnect()));
             st.Children.Add(_avixBox);
             Action showMode = () =>
@@ -70,9 +72,12 @@ namespace Avix.LightBox
 
             // ---------------------------------------------------------------- scenes
             var sc = Kit.Section(page, "Ce qu'elle affiche");
-            sc.Children.Add(Kit.Hint("Par ordre de priorité : spotter, pit limiter, drapeau, zone rouge, puis rapport + shift lights."));
+            sc.Children.Add(Kit.Hint("Par ordre de priorité : spotter, pit limiter, drapeau, zone rouge, puis rapport + shift lights (le rapport est remplacé par A / T quand l'ABS ou l'antipatinage agit)."));
             sc.Children.Add(Kit.Check("Hors course : « AVIX 3D » qui défile", s.ShowIdle, v => { s.ShowIdle = v; save(); }));
-            sc.Children.Add(Kit.Check("Voiture à gauche / à droite (spotter)", s.ShowSpotter, v => { s.ShowSpotter = v; save(); }));
+            sc.Children.Add(Kit.Check("ABS en action : lettre A orange à la place du rapport", s.ShowAbs, v => { s.ShowAbs = v; save(); }));
+            sc.Children.Add(Kit.Check("Antipatinage (TC) en action : lettre T bleue", s.ShowTc, v => { s.ShowTc = v; save(); }));
+            sc.Children.Add(Kit.Check("Drapeau jaune seulement quand je suis dans le secteur concerné (LMU / rFactor 2)", s.YellowMySectorOnly, v => { s.YellowMySectorOnly = v; save(); }));
+            sc.Children.Add(Kit.Check("Voiture à gauche / à droite (flèches, spotter)", s.ShowSpotter, v => { s.ShowSpotter = v; save(); }));
             sc.Children.Add(Kit.Check("Pit limiter (chevrons animés)", s.ShowPitLimiter, v => { s.ShowPitLimiter = v; save(); }));
             sc.Children.Add(Kit.Check("Drapeaux (jaune, bleu, blanc, noir, vert, damier, orange)", s.ShowFlags, v => { s.ShowFlags = v; save(); }));
             sc.Children.Add(Kit.Check("Zone rouge (clignote en rouge)", s.ShowRedline, v => { s.ShowRedline = v; save(); }));
@@ -171,6 +176,8 @@ namespace Avix.LightBox
                     case LightBoxScene.PitLimiter: scene = "Pit limiter"; break;
                     case LightBoxScene.Spotter: scene = "Spotter"; break;
                     case LightBoxScene.Redline: scene = "Zone rouge"; break;
+                    case LightBoxScene.Abs: scene = "ABS en action"; break;
+                    case LightBoxScene.Tc: scene = "Antipatinage en action"; break;
                     case LightBoxScene.Test: scene = "Mire de test"; break;
                     default: scene = "Rapport" + (f.ShiftLevel > 0 ? " - shift " + f.ShiftLevel + "/8" : ""); break;
                 }

@@ -37,9 +37,53 @@ namespace Avix.LightBox
                 f.Orange = (WindAdapter.Num(d, "Flag_Orange") ?? 0) > 0;
                 f.SpotterLeft = (WindAdapter.Num(d, "SpotterCarLeft") ?? 0) > 0;
                 f.SpotterRight = (WindAdapter.Num(d, "SpotterCarRight") ?? 0) > 0;
+                f.AbsActive = (WindAdapter.Num(d, "ABSActive") ?? 0) > 0;      // memes noms que la Button Box (confirmes)
+                f.TcActive = (WindAdapter.Num(d, "TCActive") ?? 0) > 0;
+                f.YellowInMySector = RfSectorYellow(d);
             }
             catch (Exception) { f.GameRunning = false; }
             return f;
+        }
+
+        // ---------------------------------------------------------------- jaune par secteur (LMU / rFactor 2, NON CONFIRME)
+        // Donnees brutes rF2 : Scoring.mScoringInfo.mSectorFlag[3] (1 = jaune local dans le secteur) et, pour la voiture du joueur
+        // (mVehicles[i].mIsPlayer), mSector (0 = secteur 3, 1 = secteur 1, 2 = secteur 2). Les deux tableaux utilisent la meme
+        // numerotation, donc on compare mSectorFlag[mSector]. Introuvable (autre jeu) => null : on garde Flag_Yellow de SimHub.
+        static bool? RfSectorYellow(object d)
+        {
+            try
+            {
+                var m = d.GetType().GetMethod("GetRawDataObject", Type.EmptyTypes);
+                object raw = m != null ? m.Invoke(d, null) : null;
+                if (raw == null) return null;
+                object scoring = Get(raw, "Scoring") ?? Get(raw, "mScoring") ?? Get(raw, "scoring");
+                if (scoring == null) return null;
+                object info = Get(scoring, "mScoringInfo");
+                var flags = Get(info, "mSectorFlag") as Array;
+                var vehicles = Get(scoring, "mVehicles") as Array;
+                if (flags == null || vehicles == null || flags.Length < 3) return null;
+                foreach (var v in vehicles)
+                {
+                    if (v == null) continue;
+                    object isPlayer = Get(v, "mIsPlayer");
+                    if (isPlayer == null || Convert.ToInt32(isPlayer) == 0) continue;
+                    int sector = Convert.ToInt32(Get(v, "mSector"));
+                    if (sector < 0 || sector > 2) return null;
+                    return Convert.ToInt32(flags.GetValue(sector)) == 1;
+                }
+            }
+            catch (Exception) { }
+            return null;
+        }
+
+        static object Get(object o, string name)
+        {
+            if (o == null) return null;
+            var t = o.GetType();
+            var p = t.GetProperty(name);
+            if (p != null) return p.GetValue(o, null);
+            var f = t.GetField(name);
+            return f != null ? f.GetValue(o) : null;
         }
 
         static string Str(object o, string name)

@@ -51,6 +51,10 @@ namespace Avix.LightBox.Core
         public bool MirrorX = false;
 
         // scenes
+        public double MaxMilliamps = 500;       // limite de courant estimee (USB = 500 mA) : l'image est assombrie au-dela (chauffe, coupures)
+        public bool ShowAbs = true, ShowTc = true;   // lettre A (ABS) / T (antipatinage) a la place du rapport quand ils agissent
+        public string AbsColor = "#FF8C00", TcColor = "#00C8FF";
+        public bool YellowMySectorOnly = true;  // drapeau jaune seulement quand je suis dans le secteur concerne (si le jeu le donne)
         public bool ShowIdle = true;            // hors course : "AVIX 3D" qui defile (montre que la LightBox est vivante)
         public string IdleColor = "#C1C107";
         public bool ShowGear = true, ShowShift = true, ShowFlags = true, ShowSpotter = true, ShowPitLimiter = true, ShowRedline = true;
@@ -71,6 +75,7 @@ namespace Avix.LightBox.Core
         {
             if (Version < 1) Version = 1;
             Brightness = Clamp(Brightness, 1, 100);
+            MaxMilliamps = Clamp(MaxMilliamps, 100, 10000);
             Panels = Panels <= 1 ? 1 : 2;
             Rotation = ((Rotation % 360) + 360) % 360 / 90 * 90;
             ShiftStartPct = Clamp(ShiftStartPct, 30, 99);
@@ -94,10 +99,13 @@ namespace Avix.LightBox.Core
         public bool InPitLane;
         public bool Yellow, Blue, White, Black, Green, Checkered, Orange;
         public bool SpotterLeft, SpotterRight;
+        public bool AbsActive, TcActive;
+        /// <summary>null = le jeu ne dit pas ou est le jaune ; true/false = jaune dans MON secteur (LMU / rFactor 2).</summary>
+        public bool? YellowInMySector;
         public double Time;                      // secondes (animations)
     }
 
-    public enum LightBoxScene { Off, Idle, Gear, Redline, Flag, PitLimiter, Spotter, Test }
+    public enum LightBoxScene { Off, Idle, Gear, Redline, Flag, PitLimiter, Spotter, Test, Abs, Tc }
 
     public sealed class LightBoxFrame
     {
@@ -137,20 +145,8 @@ namespace Avix.LightBox.Core
             { 'I', new byte[] { 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E } },
             { 'X', new byte[] { 0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11 } },
             { 'D', new byte[] { 0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C } },
+            { 'T', new byte[] { 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 } },
             { ' ', new byte[] { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } },
-        };
-
-        // voiture vue de dessus, 6 x 8 (spotter)
-        static readonly string[] Car =
-        {
-            ".####.",
-            "######",
-            ".####.",
-            ".#..#.",
-            ".#..#.",
-            ".####.",
-            "######",
-            ".####.",
         };
 
         public static LightBoxFrame Render(LightBoxInput d, LightBoxSettings s)
@@ -162,7 +158,7 @@ namespace Avix.LightBox.Core
 
             if (s.ShowSpotter && (d.SpotterLeft || d.SpotterRight)) { DrawSpotter(f, d, s, blink); return f; }
             if (s.ShowPitLimiter && d.PitLimiter) { DrawPit(f, d, s); return f; }
-            string flag = s.ShowFlags ? CurrentFlag(d) : "";
+            string flag = s.ShowFlags ? CurrentFlag(d, s) : "";
             if (flag != "") { DrawFlag(f, flag, d, s, blink); return f; }
             if (s.ShowRedline && d.RpmPct >= s.RedlinePct && !d.Paused)
             {
@@ -191,11 +187,15 @@ namespace Avix.LightBox.Core
         }
 
         /// <summary>Drapeau prioritaire (noir &gt; bleu &gt; jaune &gt; blanc &gt; vert &gt; damier &gt; orange) ou "".</summary>
-        public static string CurrentFlag(LightBoxInput d)
+        public static string CurrentFlag(LightBoxInput d) { return CurrentFlag(d, null); }
+
+        public static string CurrentFlag(LightBoxInput d, LightBoxSettings s)
         {
             if (d.Black) return "Noir";
             if (d.Blue) return "Bleu";
-            if (d.Yellow) return "Jaune";
+            bool yellow = d.Yellow;
+            if (s != null && s.YellowMySectorOnly && d.YellowInMySector.HasValue) yellow = d.YellowInMySector.Value;
+            if (yellow) return "Jaune";
             if (d.White) return "Blanc";
             if (d.Green) return "Vert";
             if (d.Checkered) return "Damier";
@@ -236,7 +236,7 @@ namespace Avix.LightBox.Core
                 for (int y = 0; y < f.Height; y++) { f[0, y] = c; f[f.Width - 1, y] = c; }
                 return;
             }
-            if (flag == "Bleu" || flag == "Jaune") { if (blink) f.Fill(c); else f.Fill(c.Scale(0.25)); return; }
+            if (flag == "Bleu" || flag == "Jaune") { if (blink) f.Fill(c); return; }   // clignote : plein / eteint
             f.Fill(c);
         }
 
@@ -261,19 +261,23 @@ namespace Avix.LightBox.Core
         {
             f.Scene = LightBoxScene.Spotter;
             var c = Rgb.Parse(s.SpotterColor, new Rgb(255, 140, 0));
-            var cc = blink ? c : c.Scale(0.45);
-            int half = f.Width / 2;
-            if (d.SpotterLeft) DrawCar(f, (half - 6) / 2, cc);
-            if (d.SpotterRight) DrawCar(f, half + (half - 6) / 2, cc);
-            // fleches vers le cote concerne quand une seule matrice
-            if (f.Width == 8 && d.SpotterLeft && !d.SpotterRight) f[0, 3] = f[0, 4] = cc;
+            if (!blink) return;                       // clignote plein / eteint
+            int half = f.Width / 2;                   // fleche(s) vers le cote ou se trouve la voiture
+            for (int a = 0; a < half / 4; a++)
+            {
+                if (d.SpotterLeft) DrawArrow(f, a * 4, true, c);
+                if (d.SpotterRight) DrawArrow(f, f.Width - 4 - a * 4, false, c);
+            }
         }
 
-        static void DrawCar(LightBoxFrame f, int x0, Rgb c)
+        // triangle plein 4 x 8 : pointe vers la gauche (left) ou la droite
+        static readonly string[] Arrow = { "...#", "..##", ".###", "####", "####", ".###", "..##", "...#" };
+
+        static void DrawArrow(LightBoxFrame f, int x0, bool left, Rgb c)
         {
-            for (int y = 0; y < Car.Length && y < f.Height; y++)
-                for (int x = 0; x < Car[y].Length; x++)
-                    if (Car[y][x] == '#') f[x0 + x, y] = c;
+            for (int y = 0; y < 8 && y < f.Height; y++)
+                for (int x = 0; x < 4; x++)
+                    if (Arrow[y][left ? x : 3 - x] == '#') f[x0 + x, y] = c;
         }
 
         /// <summary>Nombre de shift lights (0..8) pour un regime donne.</summary>
@@ -309,11 +313,19 @@ namespace Avix.LightBox.Core
                     for (int i = 0; i < level; i++) f[i, 0] = now ? (blink ? go : Rgb.Off) : (i < 3 ? low : (i < 6 ? mid : high));
                 }
             }
-            if (!s.ShowGear) return;
-            char g = GearChar(d.Gear);
+            char g; Rgb gc;
+            bool abs = s.ShowAbs && d.AbsActive, tc = s.ShowTc && d.TcActive;
+            if (abs && tc) { abs = blink; tc = !blink; }       // les deux : alternent
+            if (abs) { g = 'A'; gc = Rgb.Parse(s.AbsColor, new Rgb(255, 140, 0)); f.Scene = LightBoxScene.Abs; }
+            else if (tc) { g = 'T'; gc = Rgb.Parse(s.TcColor, new Rgb(0, 200, 255)); f.Scene = LightBoxScene.Tc; }
+            else
+            {
+                if (!s.ShowGear) return;
+                g = GearChar(d.Gear);
+                gc = now && blink ? Rgb.Parse(s.ShiftNowColor, new Rgb(32, 96, 255)) : Rgb.Parse(s.GearColor, new Rgb(255, 255, 255));
+            }
             byte[] glyph;
             if (!Font.TryGetValue(g, out glyph)) return;
-            var gc = now && blink ? Rgb.Parse(s.ShiftNowColor, new Rgb(32, 96, 255)) : Rgb.Parse(s.GearColor, new Rgb(255, 255, 255));
             int x0 = (f.Width - 5) / 2, y0 = f.Width >= 16 ? 1 : 1;
             for (int y = 0; y < 7; y++)
                 for (int x = 0; x < 5; x++)
@@ -372,6 +384,10 @@ namespace Avix.LightBox.Core
         {
             var buf = new byte[s.LedCount * 3];
             double k = s.Brightness / 100.0;
+            // limite de courant : WS2812B ~20 mA par couleur a fond -> on assombrit toute l'image si l'estimation depasse MaxMilliamps
+            double ma = 0;
+            foreach (var p in f.Pixels) ma += (p.R + p.G + p.B) / 255.0 * 20.0 * k;
+            if (ma > s.MaxMilliamps && ma > 0) k *= s.MaxMilliamps / ma;
             for (int y = 0; y < f.Height; y++)
                 for (int x = 0; x < f.Width; x++)
                 {
