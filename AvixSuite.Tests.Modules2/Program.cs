@@ -5,6 +5,7 @@ using System.Linq;
 using Avix.DashLeds.Core;
 using Avix.Wind.Core;
 using Newtonsoft.Json;
+using LB = Avix.LightBox.Core;
 
 static class T
 {
@@ -23,6 +24,7 @@ static class Program
         if (args.Length == 2 && args[0] == "--preview") { Preview(args[1]); return 0; }
         WindDefaultsTests(); WindSpeedTests(); WindBendForcedCorrTests(); WindProtocolTests();
         LayoutTests(); ShiftTests(); PriorityTests(); BlinkTests(); StartupTests(); EngineTests(); AnyLedCountTests(); JsonTests();
+        LightBoxTests();
         return T.Result();
     }
 
@@ -380,5 +382,57 @@ static class Program
         var b = DF(0.2, 0.95 * 8000); add("Shift a 95 %", b);
         var c = DF(0, 6000); c.FlagBlue = true; c.Time = 0.1; add("Drapeau bleu", c);
         File.WriteAllText(path, JsonConvert.SerializeObject(new { left = lay.Left, top = lay.Top, right = lay.Right, total = lay.Total, scenes }));
+    }
+
+    // ============================================================ LIGHTBOX
+    static LB.LightBoxSettings LBS() { var s = new LB.LightBoxSettings(); s.Sanitize(); return s; }
+    static LB.LightBoxInput LBI(string gear = "3", double rpm = 50) { return new LB.LightBoxInput { GameRunning = true, Gear = gear, RpmPct = rpm, Time = 0.01 }; }
+
+    static void LightBoxTests()
+    {
+        var s = LBS();
+        T.Ok(s.Mode == LB.LightBoxMode.SimHubDevice && s.Width == 16 && s.LedCount == 128, "LightBox : defauts = mode appareil SimHub, 16x8");
+        // cablage : chaque combinaison donne une bijection (x,y) -> index
+        bool allOk = true;
+        foreach (int panels in new[] { 1, 2 }) foreach (int rot in new[] { 0, 90, 180, 270 }) foreach (bool serp in new[] { false, true }) foreach (bool swap in new[] { false, true }) foreach (bool mir in new[] { false, true })
+                        {
+                            var c = LBS(); c.Panels = panels; c.Rotation = rot; c.Serpentine = serp; c.SwapPanels = swap; c.MirrorX = mir; c.Sanitize();
+                            var seen = new HashSet<int>();
+                            for (int y = 0; y < 8; y++) for (int x = 0; x < c.Width; x++) { int i = LB.LightBoxLayout.Index(x, y, c); if (i < 0 || i >= c.LedCount || !seen.Add(i)) allOk = false; }
+                            if (seen.Count != c.LedCount) allOk = false;
+                        }
+        T.Ok(allOk, "LightBox : chaque cablage (1-2 matrices, rotation, serpentin, inversion, miroir) = une LED par pixel");
+        T.Ok(LB.LightBoxLayout.Index(0, 0, s) == 0 && LB.LightBoxLayout.Index(7, 0, s) == 7 && LB.LightBoxLayout.Index(0, 1, s) == 8 && LB.LightBoxLayout.Index(8, 0, s) == 64, "LightBox : cablage par defaut ligne par ligne, matrice droite = LED 64+");
+        var sp = LBS(); sp.Serpentine = true; T.Ok(LB.LightBoxLayout.Index(0, 1, sp) == 15, "LightBox : serpentin, ligne 2 a l'envers");
+
+        // scenes et priorites
+        var f = LB.LightBoxRenderer.Render(LBI("3", 50), s);
+        T.Ok(f.Scene == LB.LightBoxScene.Gear && f.ShiftLevel == 0 && f.LitCount > 5, "LightBox : rapport affiche, pas de shift a 50 %");
+        T.Ok(LB.LightBoxRenderer.Render(new LB.LightBoxInput(), s).Scene == LB.LightBoxScene.Idle, "LightBox : jeu arrete = eteinte");
+        var off = LBS(); off.Enabled = false; T.Ok(LB.LightBoxRenderer.Render(LBI(), off).LitCount == 0, "LightBox desactivee : rien d'allume");
+        T.Ok(LB.LightBoxRenderer.ShiftLevel(79, s) == 0 && LB.LightBoxRenderer.ShiftLevel(80, s) == 1 && LB.LightBoxRenderer.ShiftLevel(94.9, s) == 7 && LB.LightBoxRenderer.ShiftLevel(95, s) == 8, "LightBox : shift lights 0 -> 8 entre 80 et 95 %");
+        var red = LBI("5", 99); T.Ok(LB.LightBoxRenderer.Render(red, s).Scene == LB.LightBoxScene.Redline, "LightBox : zone rouge a 99 %");
+        var fl = LBI(); fl.Yellow = true; var ff = LB.LightBoxRenderer.Render(fl, s);
+        T.Ok(ff.Scene == LB.LightBoxScene.Flag && ff.Flag == "Jaune" && ff.LitCount == 128, "LightBox : drapeau jaune plein ecran");
+        fl.Blue = true; T.Ok(LB.LightBoxRenderer.Render(fl, s).Flag == "Bleu", "LightBox : bleu prioritaire sur jaune");
+        fl.Black = true; T.Ok(LB.LightBoxRenderer.Render(fl, s).Flag == "Noir", "LightBox : noir prioritaire");
+        var pit = LBI(); pit.PitLimiter = true; pit.Yellow = true; T.Ok(LB.LightBoxRenderer.Render(pit, s).Scene == LB.LightBoxScene.PitLimiter, "LightBox : pit limiter prioritaire sur drapeau");
+        var spot = LBI(); spot.SpotterLeft = true; spot.PitLimiter = true; var sf = LB.LightBoxRenderer.Render(spot, s);
+        T.Ok(sf.Scene == LB.LightBoxScene.Spotter && sf.LitCount > 0, "LightBox : spotter prioritaire sur tout");
+        bool leftOnly = true; for (int y = 0; y < 8; y++) for (int x = 8; x < 16; x++) if (!sf[x, y].IsOff) leftOnly = false;
+        T.Ok(leftOnly, "LightBox : voiture a gauche dessinee sur la matrice de gauche seulement");
+        var noSpot = LBS(); noSpot.ShowSpotter = false; T.Ok(LB.LightBoxRenderer.Render(spot, noSpot).Scene == LB.LightBoxScene.PitLimiter, "LightBox : spotter decoche = ignore");
+        T.Ok(LB.LightBoxRenderer.GearChar("0") == 'N' && LB.LightBoxRenderer.GearChar("-1") == 'R' && LB.LightBoxRenderer.GearChar("7") == '7' && LB.LightBoxRenderer.GearChar("") == '-', "LightBox : rapports N / R / chiffres");
+
+        // fil : luminosite + protocole
+        var w = LB.LightBoxLayout.ToWire(ff, s);
+        T.Ok(w.Length == 384 && w[0] == (byte)Math.Round(255 * 0.40) && w[1] == (byte)Math.Round(208 * 0.40), "LightBox : image envoyee avec la luminosite (40 %)");
+        var fr = LB.LightBoxProtocol.EncodeFrame(w);
+        int sum = 0; foreach (var b in w) sum += b;
+        T.Ok(fr.Length == 389 && fr[0] == 0xA5 && fr[1] == 0x5A && fr[2] == 0 && fr[3] == 128 && fr[388] == (byte)sum, "LightBox : trame A5 5A + nombre + RGB + somme");
+        int v, n; T.Ok(LB.LightBoxProtocol.TryParseHello("AVIXLIGHTBOX,1,128\r", out v, out n) && v == 1 && n == 128 && !LB.LightBoxProtocol.TryParseHello("AVIXWIND,2", out v, out n), "LightBox : poignee de main");
+        var bad = new LB.LightBoxSettings { Brightness = 500, Panels = 7, Rotation = 100, ShiftStartPct = 99, ShiftPct = 10, RedlinePct = 5, Port = null }; bad.Sanitize();
+        T.Ok(bad.Brightness == 100 && bad.Panels == 2 && bad.Rotation == 90 && bad.ShiftPct > bad.ShiftStartPct && bad.RedlinePct >= bad.ShiftPct && bad.Port == "", "LightBox : reglages hors bornes corriges");
+        T.Ok(LB.Rgb.Parse("#C1C107", LB.Rgb.Off).Hex == "#C1C107" && LB.Rgb.Parse("zz", new LB.Rgb(1, 2, 3)).R == 1, "LightBox : couleurs hexa");
     }
 }

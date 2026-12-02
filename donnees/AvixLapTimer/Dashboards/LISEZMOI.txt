@@ -1,0 +1,2 @@
+Mets ici les dashboards du AviX Lap Timer (.simhubdash exportes depuis Dash Studio).
+Ils sont copies dans SimHub\AvixLapTimer par "Installer dans SimHub.bat" puis installes automatiquement au demarrage de SimHub.

@@ -118,6 +118,12 @@ if exist "%DONNEES%" (
   echo     Ils seront installes au demarrage de SimHub ^(redemarre SimHub une fois pour voir toutes les polices^).
   echo.
 )
+rem ---------- Lap Timer : dossier SimHub\AvixLapTimer (dashboards + polices du Lap Timer), installes par le module au demarrage
+if exist "%~dp0donnees\AvixLapTimer" (
+  xcopy "%~dp0donnees\AvixLapTimer" "%DST%\AvixLapTimer\" /E /I /Y /Q >nul
+  if errorlevel 1 ( echo ATTENTION : copie de AvixLapTimer incomplete ) else ( echo OK : dashboards du Lap Timer copies dans "%DST%\AvixLapTimer" )
+  echo.
+)
 echo Au lancement, SimHub va proposer d'activer le plugin "AviX" : accepte.
 echo Lancement de SimHub...
 start "" "%DST%\SimHubWPF.exe"

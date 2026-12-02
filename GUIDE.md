@@ -4,7 +4,7 @@ AviX remplace les plugins séparés **AVIX Button Box**, **AVIX Brake Coach**, *
 
 - un seul fichier : `AviX.dll` ;
 - une seule entrée dans le menu de gauche de SimHub : **AviX** (icône AVIX) ;
-- un onglet par produit : **Général**, **Button Box**, **Brake Coach**, **Track Map**, **Wind**, **LED Dash**, **LMU Dash Switcher**.
+- un onglet par produit : **Général**, **Button Box**, **Brake Coach**, **Track Map**, **Wind**, **LED Dash**, **LMU Dash Switcher**, **LightBox**, **Lap Timer**.
 
 Toutes les pages ont le même habillage, au style du site avix3d.com (logo AVIX, jaune `#C1C107`, polices Orbitron / Rajdhani / DM Sans) : voir la section 10 et les maquettes dans `apercu/`. Les réglages et les actions de chaque produit sont les mêmes qu'avant.
 
@@ -250,6 +250,31 @@ Calcule la couleur de chaque LED des dashboards AVIX (shift-lights, limiteur de 
 - NCalc : `[AviX.DashLeds.Led01Color]`
 
 L'onglet LED Dash affiche la liste prête à copier. Point **non vérifié** : qu'un champ couleur accepte une formule dans ta version de SimHub (sinon : méthode « par phases » avec `Phase` et `ShiftPercent`, décrite dans `INTEGRATION_WIND_DASHLEDS.md`).
+
+## 7d. LightBox (matrice LED)
+
+Onglet **LightBox** : aperçu en direct de la matrice 16×8, scènes (rapport + shift lights, drapeaux, spotter, pit limiter, zone rouge), seuils des shift lights, couleurs. Activé par défaut.
+
+Deux modes, au choix :
+
+| Mode | Pour qui | Ce que fait AviX |
+|---|---|---|
+| **Appareil SimHub** (par défaut) | LightBox déjà vendues, firmware SimHub d'origine | N'ouvre **aucun port**. La LightBox reste pilotée par son appareil Arduino et son profil LED dans SimHub, rien ne change. AviX publie en plus `AviX.LightBox.Scene`, `Rapport`, `ShiftLeds` (0-8), `Drapeau`, `CouleurDrapeau`, `SpotterGauche`, `SpotterDroite`, `PitLimiter`, `ZoneRouge`, utilisables dans ce profil. |
+| **Firmware AviX** | nouvelles LightBox, ou après reflash | AviX dessine l'image et l'envoie en USB (≈30 images/s). Flasher `firmware\AVIX_LightBox\AVIX_LightBox.ino` (Arduino IDE, carte Nano, bibliothèque **Adafruit NeoPixel**, DATA sur **D6** à vérifier), puis **désactiver l'appareil Arduino de la LightBox dans SimHub** (sinon le port COM est pris). Câblage réglable dans l'onglet (1 ou 2 matrices, rotation, serpentin, inversion, miroir) avec la **mire de test**. |
+
+Priorité des scènes : spotter > pit limiter > drapeau > zone rouge > rapport + shift lights. Actions : `AviX.LightBox.ToggleLightBox`, `AviX.LightBox.Test`.
+À vérifier dans le vrai SimHub : les propriétés spotter (`SpotterCarLeft` / `SpotterCarRight`) ; si elles n'existent pas dans ton jeu, la scène spotter ne s'affiche simplement jamais.
+
+## 7e. Lap Timer (écran VoCore 4")
+
+Le Lap Timer reste un écran VoCore piloté par SimHub (Dash Studio). Le module **Lap Timer** (activé par défaut) installe tout seul ses dashboards :
+
+- les `.simhubdash` du Lap Timer et leurs polices sont livrés dans `donnees\AvixLapTimer\Dashboards` et `…\Fonts` ; `Installer dans SimHub.bat` les copie dans `SimHub\AvixLapTimer` ;
+- au démarrage de SimHub, chaque dashboard **absent** de `SimHub\DashTemplates` est installé, les polices vont dans `SimHub\DashFonts` (et dans Windows pour ton compte) ;
+- après une **mise à jour d'AviX**, les dashboards du pack sont remis à jour (option, active par défaut) ; l'ancienne version est d'abord copiée dans `SimHub\AvixLapTimer\Sauvegardes` ;
+- l'onglet liste les dashboards du pack (installé / pas installé) avec les boutons « Installer ce qui manque » et « Réinstaller tout ».
+
+Pour ajouter ou mettre à jour un dashboard du Lap Timer : exporte-le depuis Dash Studio (`.simhubdash`), mets-le dans `donnees\AvixLapTimer\Dashboards`, puis publie une nouvelle version.
 
 ## 8. Dépannage
 

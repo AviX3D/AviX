@@ -1,0 +1,402 @@
+// =====================================================================================================
+//  AVIX LightBox : coeur pur (sans SimHub, sans WPF), teste sous Linux.
+//  Matrice logique 16 x 8 (deux matrices WS2812B 8x8 cote a cote) -> image RGB -> ordre des LED du cablage.
+//  Scenes par priorite : spotter > pit limiter > drapeau > zone rouge > rapport + shift lights.
+// =====================================================================================================
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace Avix.LightBox.Core
+{
+    public enum LightBoxMode { SimHubDevice = 0, AviXFirmware = 1 }
+
+    public struct Rgb
+    {
+        public byte R, G, B;
+        public Rgb(byte r, byte g, byte b) { R = r; G = g; B = b; }
+        public static readonly Rgb Off = new Rgb(0, 0, 0);
+        public bool IsOff { get { return R == 0 && G == 0 && B == 0; } }
+        public static Rgb Parse(string hex, Rgb fallback)
+        {
+            if (string.IsNullOrWhiteSpace(hex)) return fallback;
+            string h = hex.Trim().TrimStart('#');
+            int v;
+            if (h.Length != 6 || !int.TryParse(h, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out v)) return fallback;
+            return new Rgb((byte)(v >> 16), (byte)(v >> 8), (byte)v);
+        }
+        public string Hex { get { return "#" + R.ToString("X2") + G.ToString("X2") + B.ToString("X2"); } }
+        public Rgb Scale(double f)
+        {
+            if (f <= 0) return Off; if (f >= 1) return this;
+            return new Rgb((byte)Math.Round(R * f), (byte)Math.Round(G * f), (byte)Math.Round(B * f));
+        }
+    }
+
+    /// <summary>Reglages de la LightBox (fichier PluginsData\Common\AviX.LightBox_Settings.json).</summary>
+    public class LightBoxSettings
+    {
+        public int Version = 1;
+        public bool Enabled = true;
+        public LightBoxMode Mode = LightBoxMode.SimHubDevice;   // les LightBox deja vendues tournent avec le firmware SimHub
+        public string Port = "";
+        public double Brightness = 40;          // %
+
+        // cablage des matrices (mode firmware AviX)
+        public int Panels = 2;                  // 1 ou 2 matrices 8x8 cote a cote (16 x 8)
+        public bool Serpentine = false;          // lignes en zigzag dans chaque matrice
+        public int Rotation = 0;                // 0, 90, 180, 270 (degres) appliquee a chaque matrice
+        public bool SwapPanels = false;          // la matrice de droite est cablee en premier
+        public bool MirrorX = false;
+
+        // scenes
+        public bool ShowGear = true, ShowShift = true, ShowFlags = true, ShowSpotter = true, ShowPitLimiter = true, ShowRedline = true;
+        public double ShiftStartPct = 80;       // les shift lights commencent a s'allumer
+        public double ShiftPct = 95;            // moment ideal pour passer (tout en bleu)
+        public double RedlinePct = 98.5;        // zone rouge : clignotement rouge plein ecran
+        public string GearColor = "#FFFFFF";
+        public string ShiftLowColor = "#00DC3C", ShiftMidColor = "#C1C107", ShiftHighColor = "#FF2020", ShiftNowColor = "#2060FF";
+        public string SpotterColor = "#FF8C00";
+        public string PitColor = "#2060FF";
+        public string YellowColor = "#FFD000", BlueColor = "#1040FF", WhiteColor = "#FFFFFF", GreenColor = "#00DC3C", BlackColor = "#FFFFFF", OrangeColor = "#FF6000";
+
+        public int Width { get { return Panels <= 1 ? 8 : 16; } }
+        public const int Height = 8;
+        public int LedCount { get { return Width * Height; } }
+
+        public void Sanitize()
+        {
+            if (Version < 1) Version = 1;
+            Brightness = Clamp(Brightness, 1, 100);
+            Panels = Panels <= 1 ? 1 : 2;
+            Rotation = ((Rotation % 360) + 360) % 360 / 90 * 90;
+            ShiftStartPct = Clamp(ShiftStartPct, 30, 99);
+            ShiftPct = Clamp(ShiftPct, ShiftStartPct + 0.5, 100);
+            RedlinePct = Clamp(RedlinePct, ShiftPct, 101);
+            if (Port == null) Port = "";
+            if (!Enum.IsDefined(typeof(LightBoxMode), Mode)) Mode = LightBoxMode.SimHubDevice;
+        }
+
+        static double Clamp(double v, double lo, double hi) { return double.IsNaN(v) ? lo : (v < lo ? lo : (v > hi ? hi : v)); }
+    }
+
+    /// <summary>Donnees de jeu utiles a la LightBox (rempli par LightBoxAdapter).</summary>
+    public class LightBoxInput
+    {
+        public bool GameRunning;
+        public bool Paused;
+        public string Gear = "";                // "N", "R", "1".."9"
+        public double RpmPct;                    // 0..100 (regime / regime max)
+        public bool PitLimiter;
+        public bool InPitLane;
+        public bool Yellow, Blue, White, Black, Green, Checkered, Orange;
+        public bool SpotterLeft, SpotterRight;
+        public double Time;                      // secondes (animations)
+    }
+
+    public enum LightBoxScene { Off, Idle, Gear, Redline, Flag, PitLimiter, Spotter, Test }
+
+    public sealed class LightBoxFrame
+    {
+        public readonly int Width, Height;
+        public readonly Rgb[] Pixels;            // [y * Width + x], y = 0 en haut
+        public LightBoxScene Scene;
+        public string Flag = "";                 // nom du drapeau affiche
+        public int ShiftLevel;                   // 0..8 (shift lights allumees)
+        public LightBoxFrame(int w, int h) { Width = w; Height = h; Pixels = new Rgb[w * h]; }
+        public Rgb this[int x, int y] { get { return Pixels[y * Width + x]; } set { if (x >= 0 && x < Width && y >= 0 && y < Height) Pixels[y * Width + x] = value; } }
+        public void Fill(Rgb c) { for (int i = 0; i < Pixels.Length; i++) Pixels[i] = c; }
+        public int LitCount { get { int n = 0; foreach (var p in Pixels) if (!p.IsOff) n++; return n; } }
+    }
+
+    /// <summary>Dessine l'image de la LightBox a partir des donnees de jeu.</summary>
+    public static class LightBoxRenderer
+    {
+        // police 5x7 : 7 lignes de 5 bits (bit 4 = colonne de gauche)
+        static readonly Dictionary<char, byte[]> Font = new Dictionary<char, byte[]>
+        {
+            { '0', new byte[] { 0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E } },
+            { '1', new byte[] { 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E } },
+            { '2', new byte[] { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F } },
+            { '3', new byte[] { 0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E } },
+            { '4', new byte[] { 0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02 } },
+            { '5', new byte[] { 0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E } },
+            { '6', new byte[] { 0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E } },
+            { '7', new byte[] { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08 } },
+            { '8', new byte[] { 0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E } },
+            { '9', new byte[] { 0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C } },
+            { 'N', new byte[] { 0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11 } },
+            { 'R', new byte[] { 0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11 } },
+            { 'P', new byte[] { 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10 } },
+            { '-', new byte[] { 0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00 } },
+        };
+
+        // voiture vue de dessus, 6 x 8 (spotter)
+        static readonly string[] Car =
+        {
+            ".####.",
+            "######",
+            ".####.",
+            ".#..#.",
+            ".#..#.",
+            ".####.",
+            "######",
+            ".####.",
+        };
+
+        public static LightBoxFrame Render(LightBoxInput d, LightBoxSettings s)
+        {
+            var f = new LightBoxFrame(s.Width, LightBoxSettings.Height);
+            if (d == null || !s.Enabled) { f.Scene = LightBoxScene.Off; return f; }
+            if (!d.GameRunning) { f.Scene = LightBoxScene.Idle; return f; }
+            bool blink = ((int)Math.Floor(d.Time * 6)) % 2 == 0;      // 3 Hz
+
+            if (s.ShowSpotter && (d.SpotterLeft || d.SpotterRight)) { DrawSpotter(f, d, s, blink); return f; }
+            if (s.ShowPitLimiter && d.PitLimiter) { DrawPit(f, d, s); return f; }
+            string flag = s.ShowFlags ? CurrentFlag(d) : "";
+            if (flag != "") { DrawFlag(f, flag, d, s, blink); return f; }
+            if (s.ShowRedline && d.RpmPct >= s.RedlinePct && !d.Paused)
+            {
+                f.Scene = LightBoxScene.Redline;
+                if (blink) f.Fill(Rgb.Parse(s.ShiftHighColor, new Rgb(255, 32, 32)));
+                return f;
+            }
+            DrawGear(f, d, s, blink);
+            return f;
+        }
+
+        /// <summary>Drapeau prioritaire (noir &gt; bleu &gt; jaune &gt; blanc &gt; vert &gt; damier &gt; orange) ou "".</summary>
+        public static string CurrentFlag(LightBoxInput d)
+        {
+            if (d.Black) return "Noir";
+            if (d.Blue) return "Bleu";
+            if (d.Yellow) return "Jaune";
+            if (d.White) return "Blanc";
+            if (d.Green) return "Vert";
+            if (d.Checkered) return "Damier";
+            if (d.Orange) return "Orange";
+            return "";
+        }
+
+        public static Rgb FlagColor(string flag, LightBoxSettings s)
+        {
+            switch (flag)
+            {
+                case "Jaune": return Rgb.Parse(s.YellowColor, new Rgb(255, 208, 0));
+                case "Bleu": return Rgb.Parse(s.BlueColor, new Rgb(16, 64, 255));
+                case "Blanc": return Rgb.Parse(s.WhiteColor, new Rgb(255, 255, 255));
+                case "Vert": return Rgb.Parse(s.GreenColor, new Rgb(0, 220, 60));
+                case "Noir": return Rgb.Parse(s.BlackColor, new Rgb(255, 255, 255));
+                case "Orange": return Rgb.Parse(s.OrangeColor, new Rgb(255, 96, 0));
+                case "Damier": return new Rgb(255, 255, 255);
+            }
+            return Rgb.Off;
+        }
+
+        static void DrawFlag(LightBoxFrame f, string flag, LightBoxInput d, LightBoxSettings s, bool blink)
+        {
+            f.Scene = LightBoxScene.Flag; f.Flag = flag;
+            var c = FlagColor(flag, s);
+            if (flag == "Damier")
+            {   // damier 2x2 qui defile
+                int shift = (int)Math.Floor(d.Time * 4) % 4;
+                for (int y = 0; y < f.Height; y++) for (int x = 0; x < f.Width; x++)
+                        if ((((x + shift) / 2) + (y / 2)) % 2 == 0) f[x, y] = c;
+                return;
+            }
+            if (flag == "Noir")
+            {   // contour blanc clignotant (un drapeau noir plein ecran ne se verrait pas)
+                if (!blink) return;
+                for (int x = 0; x < f.Width; x++) { f[x, 0] = c; f[x, f.Height - 1] = c; }
+                for (int y = 0; y < f.Height; y++) { f[0, y] = c; f[f.Width - 1, y] = c; }
+                return;
+            }
+            if (flag == "Bleu" || flag == "Jaune") { if (blink) f.Fill(c); else f.Fill(c.Scale(0.25)); return; }
+            f.Fill(c);
+        }
+
+        static void DrawPit(LightBoxFrame f, LightBoxInput d, LightBoxSettings s)
+        {
+            f.Scene = LightBoxScene.PitLimiter;
+            var c = Rgb.Parse(s.PitColor, new Rgb(32, 96, 255));
+            var w = new Rgb(255, 255, 255);
+            // chevrons qui defilent vers la droite
+            int phase = (int)Math.Floor(d.Time * 8);
+            for (int y = 0; y < f.Height; y++)
+                for (int x = 0; x < f.Width; x++)
+                {
+                    int dy = y < 4 ? 3 - y : y - 4;          // forme de chevron ">"
+                    int k = x - dy - phase;
+                    int m = ((k % 4) + 4) % 4;
+                    f[x, y] = m < 2 ? c : (m == 2 ? w.Scale(0.6) : Rgb.Off);
+                }
+        }
+
+        static void DrawSpotter(LightBoxFrame f, LightBoxInput d, LightBoxSettings s, bool blink)
+        {
+            f.Scene = LightBoxScene.Spotter;
+            var c = Rgb.Parse(s.SpotterColor, new Rgb(255, 140, 0));
+            var cc = blink ? c : c.Scale(0.45);
+            int half = f.Width / 2;
+            if (d.SpotterLeft) DrawCar(f, (half - 6) / 2, cc);
+            if (d.SpotterRight) DrawCar(f, half + (half - 6) / 2, cc);
+            // fleches vers le cote concerne quand une seule matrice
+            if (f.Width == 8 && d.SpotterLeft && !d.SpotterRight) f[0, 3] = f[0, 4] = cc;
+        }
+
+        static void DrawCar(LightBoxFrame f, int x0, Rgb c)
+        {
+            for (int y = 0; y < Car.Length && y < f.Height; y++)
+                for (int x = 0; x < Car[y].Length; x++)
+                    if (Car[y][x] == '#') f[x0 + x, y] = c;
+        }
+
+        /// <summary>Nombre de shift lights (0..8) pour un regime donne.</summary>
+        public static int ShiftLevel(double rpmPct, LightBoxSettings s)
+        {
+            if (rpmPct < s.ShiftStartPct) return 0;
+            if (rpmPct >= s.ShiftPct) return 8;
+            double t = (rpmPct - s.ShiftStartPct) / (s.ShiftPct - s.ShiftStartPct);
+            return Math.Max(1, Math.Min(7, (int)Math.Floor(t * 8) + 1));
+        }
+
+        static void DrawGear(LightBoxFrame f, LightBoxInput d, LightBoxSettings s, bool blink)
+        {
+            f.Scene = LightBoxScene.Gear;
+            int level = s.ShowShift ? ShiftLevel(d.RpmPct, s) : 0;
+            f.ShiftLevel = level;
+            bool now = level >= 8;
+            if (s.ShowShift && level > 0)
+            {
+                Rgb low = Rgb.Parse(s.ShiftLowColor, new Rgb(0, 220, 60)), mid = Rgb.Parse(s.ShiftMidColor, new Rgb(193, 193, 7)),
+                    high = Rgb.Parse(s.ShiftHighColor, new Rgb(255, 32, 32)), go = Rgb.Parse(s.ShiftNowColor, new Rgb(32, 96, 255));
+                if (f.Width >= 16)
+                {   // barres verticales de 4 colonnes de chaque cote, qui montent de bas en haut
+                    for (int i = 0; i < level; i++)
+                    {
+                        int y = f.Height - 1 - i;
+                        Rgb c = now ? (blink ? go : Rgb.Off) : (i < 3 ? low : (i < 6 ? mid : high));
+                        for (int x = 0; x < 4; x++) { f[x, y] = c; f[f.Width - 1 - x, y] = c; }
+                    }
+                }
+                else
+                {   // une seule matrice : ligne du haut
+                    for (int i = 0; i < level; i++) f[i, 0] = now ? (blink ? go : Rgb.Off) : (i < 3 ? low : (i < 6 ? mid : high));
+                }
+            }
+            if (!s.ShowGear) return;
+            char g = GearChar(d.Gear);
+            byte[] glyph;
+            if (!Font.TryGetValue(g, out glyph)) return;
+            var gc = now && blink ? Rgb.Parse(s.ShiftNowColor, new Rgb(32, 96, 255)) : Rgb.Parse(s.GearColor, new Rgb(255, 255, 255));
+            int x0 = (f.Width - 5) / 2, y0 = f.Width >= 16 ? 1 : 1;
+            for (int y = 0; y < 7; y++)
+                for (int x = 0; x < 5; x++)
+                    if ((glyph[y] & (0x10 >> x)) != 0) f[x0 + x, y0 + y] = gc;
+        }
+
+        public static char GearChar(string gear)
+        {
+            if (string.IsNullOrWhiteSpace(gear)) return '-';
+            string g = gear.Trim().ToUpperInvariant();
+            if (g == "0" || g == "N") return 'N';
+            if (g == "R" || g == "-1") return 'R';
+            if (g == "P") return 'P';
+            char c = g[0];
+            return char.IsDigit(c) ? c : '-';
+        }
+
+        /// <summary>Mire de test : bandes de couleur + numero de matrice (verifie le cablage).</summary>
+        public static LightBoxFrame TestPattern(LightBoxSettings s, double time)
+        {
+            var f = new LightBoxFrame(s.Width, LightBoxSettings.Height) { Scene = LightBoxScene.Test };
+            var cols = new[] { new Rgb(255, 0, 0), new Rgb(0, 255, 0), new Rgb(0, 0, 255), new Rgb(255, 255, 255) };
+            int step = (int)Math.Floor(time * 2) % 4;
+            for (int y = 0; y < f.Height; y++) for (int x = 0; x < f.Width; x++) f[x, y] = Rgb.Off;
+            // pixel (0,0) toujours rouge : coin haut gauche ; ligne du haut = couleur qui tourne
+            for (int x = 0; x < f.Width; x++) f[x, 0] = cols[step];
+            for (int y = 0; y < f.Height; y++) f[0, y] = new Rgb(255, 0, 0);
+            f[f.Width - 1, f.Height - 1] = new Rgb(0, 255, 0);   // coin bas droit en vert
+            return f;
+        }
+    }
+
+    /// <summary>Ordre des LED : (x, y) logique -> index dans la chaine WS2812B.</summary>
+    public static class LightBoxLayout
+    {
+        public static int Index(int x, int y, LightBoxSettings s)
+        {
+            int w = s.Width;
+            if (s.MirrorX) x = w - 1 - x;
+            int panel = x / 8, px = x % 8, py = y;
+            if (s.Panels >= 2 && s.SwapPanels) panel = 1 - panel;
+            // rotation de chaque matrice (sens horaire)
+            int rx = px, ry = py;
+            switch (s.Rotation)
+            {
+                case 90: rx = py; ry = 7 - px; break;
+                case 180: rx = 7 - px; ry = 7 - py; break;
+                case 270: rx = 7 - py; ry = px; break;
+            }
+            int col = (s.Serpentine && (ry % 2 == 1)) ? 7 - rx : rx;
+            return panel * 64 + ry * 8 + col;
+        }
+
+        /// <summary>Image logique -> tableau GRB/RGB dans l'ordre de la chaine, luminosite appliquee.</summary>
+        public static byte[] ToWire(LightBoxFrame f, LightBoxSettings s)
+        {
+            var buf = new byte[s.LedCount * 3];
+            double k = s.Brightness / 100.0;
+            for (int y = 0; y < f.Height; y++)
+                for (int x = 0; x < f.Width; x++)
+                {
+                    int i = Index(x, y, s);
+                    if (i < 0 || i >= s.LedCount) continue;
+                    var c = f[x, y].Scale(k);
+                    buf[i * 3] = c.R; buf[i * 3 + 1] = c.G; buf[i * 3 + 2] = c.B;
+                }
+            return buf;
+        }
+    }
+
+    /// <summary>
+    /// Protocole serie LightBox (firmware AviX, 500 000 bauds) :
+    ///   PC -> carte : "?\n"                                    -> "AVIXLIGHTBOX,1,&lt;nbLED&gt;\n"
+    ///                 0xA5 0x5A &lt;n_hi&gt; &lt;n_lo&gt; R G B ... (n x 3 octets) &lt;somme 8 bits des RGB&gt;
+    ///   carte -> PC : 'K' apres affichage d'une image (le PC attend 'K' avant d'envoyer la suivante :
+    ///                 pendant l'envoi aux LED les interruptions sont coupees, un octet recu serait perdu),
+    ///                 'E' si la somme est fausse.
+    ///   La carte eteint la matrice si aucune image depuis 2 s.
+    /// </summary>
+    public static class LightBoxProtocol
+    {
+        public const string HelloPrefix = "AVIXLIGHTBOX";
+        public const int ProtocolVersion = 1;
+        public const int Baud = 500000;
+        public const byte Sync1 = 0xA5, Sync2 = 0x5A;
+
+        public static byte[] EncodeFrame(byte[] rgb)
+        {
+            int n = rgb.Length / 3;
+            var b = new byte[4 + rgb.Length + 1];
+            b[0] = Sync1; b[1] = Sync2; b[2] = (byte)(n >> 8); b[3] = (byte)n;
+            int sum = 0;
+            for (int i = 0; i < rgb.Length; i++) { b[4 + i] = rgb[i]; sum += rgb[i]; }
+            b[b.Length - 1] = (byte)sum;
+            return b;
+        }
+
+        /// <summary>"AVIXLIGHTBOX,1,128" -&gt; version 1, 128 LED.</summary>
+        public static bool TryParseHello(string line, out int version, out int leds)
+        {
+            version = 0; leds = 0;
+            if (string.IsNullOrWhiteSpace(line)) return false;
+            var p = line.Trim().Split(',');
+            if (p.Length < 2 || p[0] != HelloPrefix) return false;
+            if (!int.TryParse(p[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out version)) return false;
+            if (p.Length >= 3) int.TryParse(p[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out leds);
+            return true;
+        }
+    }
+}

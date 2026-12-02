@@ -58,6 +58,8 @@ namespace Avix.Suite
                 new Avix.Wind.AvixWind(),                                // nouveau produit (pas d'ancien plugin)
                 new Avix.DashLeds.AvixDashLeds(),                        // nouveau produit (pas d'ancien plugin)
                 new AvixLmuDash.AvixLmuDashPlugin(),                     // ancien AvixLmuDashSwitcher.dll v1.4.0
+                new Avix.LightBox.AvixLightBox(),                        // LightBox (matrice LED) : mode appareil SimHub ou firmware AviX
+                new Avix.LapTimer.AvixLapTimer(),                        // AviX Lap Timer (VoCore 4") : installe ses dashboards
             };
         }
 
@@ -103,7 +105,7 @@ namespace Avix.Suite
 
         /// <summary>
         /// Choix par defaut pour chaque module qui n'a pas encore de choix enregistre (premier lancement de la suite, ou
-        /// module ajoute dans une version plus recente) : Button Box activee ; les autres actives seulement si leur ancien
+        /// module ajoute dans une version plus recente) : Button Box, Lap Timer et LightBox activees ; les autres actives seulement si leur ancien
         /// fichier de reglages existe (le client les utilisait). Sinon on n'ouvre ni port ni thread pour un produit absent.
         /// Un choix deja enregistre n'est jamais modifie.
         /// </summary>
@@ -113,7 +115,8 @@ namespace Avix.Suite
             {
                 var m = h.Module;
                 if (m.IsPlaceholder || General.ModuleEnabled.ContainsKey(m.Id)) continue;
-                bool on = m.Id == "ButtonBox";
+                // Lap Timer (installe seulement des dashboards) et LightBox (mode Appareil SimHub par defaut : aucun port ouvert) : sans risque
+                bool on = m.Id == "ButtonBox" || m.Id == "LapTimer" || m.Id == "LightBox";
                 if (!on && m.LegacyType != null)
                 {
                     try { on = Directory.Exists(LegacySupport.CommonFolder) && Directory.GetFiles(LegacySupport.CommonFolder, m.LegacyType.Name + ".*.json").Length > 0; }

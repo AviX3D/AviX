@@ -1,0 +1,1 @@
+Polices utilisees par les dashboards du Lap Timer (.ttf / .otf).

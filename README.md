@@ -10,6 +10,8 @@ Un seul plugin [SimHub](https://www.simhubdash.com/) pour tous les produits [AVI
 | Wind | 2 ventilateurs PC pilotés par un Arduino (comme ShakeIt Wind) |
 | LED Dash | shift-lights et alertes pour les dashboards à LED |
 | LMU Dash Switcher | le bon dashboard pour chaque voiture de Le Mans Ultimate |
+| LightBox | matrice LED : rapport, shift lights, drapeaux, spotter, pit limiter (firmware SimHub d'origine ou firmware AviX) |
+| Lap Timer | écran VoCore 4" : ses dashboards s'installent tout seuls dans SimHub |
 
 ## Installer
 
@@ -26,6 +28,6 @@ Guide complet (installation, reprise des anciens plugins, réglages de chaque pr
 Visual Studio 2022 (.NET Desktop), ouvrir `AviX/AviX.csproj`, Générer. .NET Framework 4.8, WPF construit en code.
 Les DLL de SimHub ne sont pas dans ce dépôt : elles sont lues dans le dossier d'installation de SimHub.
 
-Firmwares : `firmware/` (Arduino Wind). Vérification sous Linux sans SimHub : `verify.sh` (stubs).
+Firmwares : `firmware/` (Arduino Wind, LightBox). Vérification sous Linux sans SimHub : `verify.sh` (stubs).
 
 © AVIX 3D

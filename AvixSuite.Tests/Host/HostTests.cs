@@ -302,8 +302,9 @@ namespace Avix.Suite.HostTests
             T.Check("premier lancement : Track Map active car son ancien fichier existe", Host(s, "TrackMap").State == ModuleState.Running, Host(s, "TrackMap").StatusText);
             T.Check("premier lancement : LMU Dash Switcher desactive (pas d'ancien fichier AvixLmuDashPlugin.*.json)", Host(s, "LmuDashSwitcher").State == ModuleState.Stopped, Host(s, "LmuDashSwitcher").StatusText);
             T.Check("premier lancement : Wind et LED Dash desactives (produits nouveaux)", Host(s, "Wind").State == ModuleState.Stopped && Host(s, "DashLeds").State == ModuleState.Stopped);
-            T.Check("ordre des onglets : Button Box, Brake Coach, Track Map, Wind, LED Dash, LMU Dash Switcher",
-                string.Join(",", s.Hosts.Select(h => h.Module.Id)) == "ButtonBox,BrakeCoach,TrackMap,Wind,DashLeds,LmuDashSwitcher", string.Join(",", s.Hosts.Select(h => h.Module.Id)));
+            T.Check("premier lancement : LightBox (mode Appareil SimHub, aucun port) et Lap Timer (dashboards) actives", Host(s, "LightBox").State == ModuleState.Running && Host(s, "LapTimer").State == ModuleState.Running, Host(s, "LightBox").StatusText + " / " + Host(s, "LapTimer").StatusText);
+            T.Check("ordre des onglets : Button Box, Brake Coach, Track Map, Wind, LED Dash, LMU Dash Switcher, LightBox, Lap Timer",
+                string.Join(",", s.Hosts.Select(h => h.Module.Id)) == "ButtonBox,BrakeCoach,TrackMap,Wind,DashLeds,LmuDashSwitcher,LightBox,LapTimer", string.Join(",", s.Hosts.Select(h => h.Module.Id)));
 
             var missing = ExpectedLegacy().Where(n => !pm.Properties.ContainsKey(n)).ToList();
             T.Check("les " + ExpectedLegacy().Count + " proprietes historiques existent (AvixButtonBoxPlugin.* / AvixBrakeCoach.* / AvixTrackMap.*)", missing.Count == 0, string.Join(", ", missing.Take(5)));
