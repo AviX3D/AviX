@@ -424,7 +424,7 @@ namespace Avix.TrackMap.Core
             if (_tr != null)
             {
                 ushort seq = NextSeq();
-                byte[] pkt = Wire.Build(Proto.Ping, seq, null);
+                byte[] pkt = Wire.Build(Proto.Ping, seq, new byte[] { 1 });   // 1 = flash blanc (le PING de maintien de liaison, lui, est vide)
                 for (int a = 0; a < 3 && st < 0; a++)
                 {
                     try { _tr.Send(pkt); } catch (Exception ex) { _trFailReason = ex.Message; break; }
