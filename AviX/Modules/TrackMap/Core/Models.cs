@@ -32,7 +32,8 @@ namespace Avix.TrackMap.Core
     }
 
     public enum ConnMode { Auto = 0, ManualIp = 1, SerialPort = 2 }
-    public enum PosMode { General = 0, Category = 1 }
+    public enum PosMode { General = 0, Category = 1, Alternate = 2 }
+    public enum YellowMode { Zone = 0, Sector = 1, WholeMap = 2 }
     public enum RivalMode { AheadInClass = 0, BehindInClass = 1, ByNumber = 2, None = 3 }
 
     public sealed class ClassEntry
@@ -57,7 +58,10 @@ namespace Avix.TrackMap.Core
         public int RivalMode = (int)Core.RivalMode.AheadInClass;
         public string RivalNumber = "";
         public bool AutoLearn = true;
-        public bool YellowAllSectors = false;              // drapeau jaune du jeu = tous les secteurs (sinon : secteur du pilote)
+        public bool YellowAllSectors = false;              // ANCIEN reglage (remplace par YellowMode), lu une fois pour la migration
+        public int YellowMode = -1;                        // 0 zone de l'incident, 1 secteur, 2 toute la carte (-1 = pas encore choisi)
+        public bool ShowLapTime = true;                    // temps du tour affiche quelques secondes apres la ligne
+        public int PosAltSeconds = 5;                      // classement alterne : duree de chaque affichage
         public string[] ClassColors = { "#78C8FF", "#3C6EFF", "#FF8214", "#FFD000", "#30D070", "#A0A0A0", "#C060FF", "#FFFFFF" };
         public string PlayerColor = "#C1C107";
         public string RivalColor = "#FF00C8";
@@ -75,7 +79,9 @@ namespace Avix.TrackMap.Core
             if (ComPort == null) ComPort = "";
             BrightnessPercent = Math.Max(0, Math.Min(100, BrightnessPercent));
             if (IdleMode < 0 || IdleMode > 2) IdleMode = 0;
-            if (PosMode < 0 || PosMode > 1) PosMode = 0;
+            if (PosMode < 0 || PosMode > 2) PosMode = 0;
+            if (YellowMode < 0 || YellowMode > 2) YellowMode = YellowAllSectors ? (int)Core.YellowMode.WholeMap : (int)Core.YellowMode.Zone;
+            PosAltSeconds = Math.Max(2, Math.Min(30, PosAltSeconds));
             if (RivalMode < 0 || RivalMode > 3) RivalMode = 0;
             if (RivalNumber == null) RivalNumber = "";
             var cc = new string[8];
@@ -150,6 +156,7 @@ namespace Avix.TrackMap.Core
         public string PlayerName = "";
         public bool YellowFlag, BlueFlag;
         public int YellowSectorMask;     // bit0 S1, bit1 S2, bit2 S3 : si le jeu le donne (0 sinon)
+        public double LastLapMs, BestLapMs; // dernier tour / meilleur tour du pilote dans la session (0 = inconnu)
         public int Sector;               // secteur courant, 1 = premier (0 = inconnu)
         public int SectorsCount;
         public int OpponentsCount;

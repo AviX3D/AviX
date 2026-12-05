@@ -102,6 +102,11 @@ namespace Avix.TrackMap
             if (o is bool) return (bool)o;
             return ToInt(o) != 0;
         }
+        static double LapMs(object o)
+        {   // StatusDataBase.LastLapTime / BestLapTime : TimeSpan (0 = pas encore de tour)
+            try { if (o is TimeSpan) return ((TimeSpan)o).TotalMilliseconds; } catch (Exception) { }
+            return 0;
+        }
         static string Str(object o) { return o == null ? "" : (o.ToString() ?? "").Trim(); }
 
         static double[] ToArray(object o)
@@ -146,6 +151,8 @@ namespace Avix.TrackMap
                 s.PlayerName = Str(d.PlayerName);
                 s.YellowFlag = ToInt(d.Flag_Yellow) > 0;
                 s.BlueFlag = ToInt(d.Flag_Blue) > 0;
+                s.LastLapMs = LapMs(d.LastLapTime);
+                s.BestLapMs = LapMs(d.BestLapTime);
                 s.Sector = ToInt(d.CurrentSectorIndex);
                 s.SectorsCount = ToInt(d.SectorsCount);
                 s.OpponentsCount = ToInt(d.OpponentsCount);

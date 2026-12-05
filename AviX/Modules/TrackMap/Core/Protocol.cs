@@ -18,7 +18,7 @@ namespace Avix.TrackMap.Core
         // FRAME.flags
         public const byte FlagInSession = 1, FlagRival = 2, FlagBlue = 4, FlagYellowAll = 8, FlagPlayerInPit = 16;
         // FRAME.cars[].st
-        public const byte StPlayer = 1, StRival = 2, StPit = 4, StSameClass = 8;
+        public const byte StPlayer = 1, StRival = 2, StPit = 4, StSameClass = 8, StYellow = 16;
 
         public const int MaxCars = 64, MaxPoints = 1024, MaxChunkPoints = 100;
         public const int ZoneX0 = 2, ZoneX1 = 61, ZoneY0 = 12, ZoneY1 = 61;
@@ -75,6 +75,8 @@ namespace Avix.TrackMap.Core
         public string Label = "";
         public ushort Lap;
         public CarData[] Cars = new CarData[0];
+        public uint LastLapMs;   // facultatif, en fin de FRAME : dernier tour (0 = rien a afficher)
+        public byte LapFlags;    // bit0 : meilleur tour de la session
     }
 
     public sealed class DeviceSettings
@@ -186,6 +188,7 @@ namespace Avix.TrackMap.Core
             var w = new ByteWriter().U8(f.Flags).U8(f.SectorYellow).U8(f.PosMode).U8(f.Position).U8(f.Total)
                 .FixedString(f.Label, 4).U16(f.Lap).U8(n);
             for (int i = 0; i < n; i++) w.U16(cars[i].Frac).U8(cars[i].Cls).U8(cars[i].St);
+            if (f.LastLapMs != 0) w.U32(f.LastLapMs).U8(f.LapFlags);   // extension facultative : absente = trame d'origine
             return w.ToArray();
         }
 
@@ -244,9 +247,10 @@ namespace Avix.TrackMap.Core
                 var x = new FrameData { Flags = r.U8(), SectorYellow = r.U8(), PosMode = r.U8(), Position = r.U8(), Total = r.U8() };
                 x.Label = r.FixedString(4); x.Lap = r.U16();
                 int n = r.U8();
-                if (n > Proto.MaxCars || r.Remaining != n * 4) return false;
+                if (n > Proto.MaxCars || (r.Remaining != n * 4 && r.Remaining != n * 4 + 5)) return false;
                 x.Cars = new CarData[n];
                 for (int i = 0; i < n; i++) x.Cars[i] = new CarData { Frac = r.U16(), Cls = r.U8(), St = r.U8() };
+                if (r.Remaining >= 5) { x.LastLapMs = r.U32(); x.LapFlags = r.U8(); }
                 f = x; return true;
             }
             catch (FormatException) { return false; }

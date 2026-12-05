@@ -13,6 +13,7 @@
     <Compile Include="..\AviX\Modules\DashLeds\Core\*.cs" Link="DashLeds\%(Filename)%(Extension)" />
     <Compile Include="..\AviX\Modules\LightBox\Core\*.cs" Link="LightBox\%(Filename)%(Extension)" />
     <Compile Include="..\AviX\Modules\Drink\Core\*.cs" Link="Drink\%(Filename)%(Extension)" />
+    <Compile Include="..\AviX\Modules\TrackMap\Core\*.cs" Link="TrackMap\%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="Newtonsoft.Json" Condition="'$(UseSdkNewtonsoft)' == 'true'">

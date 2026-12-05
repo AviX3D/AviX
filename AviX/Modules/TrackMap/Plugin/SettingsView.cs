@@ -83,14 +83,19 @@ namespace Avix.TrackMap
             idle.SelectionChanged += (o, e) => { if (_building) return; _s.IdleMode = idle.SelectedIndex; Changed(); };
             af.Children.Add(LabelRow("Veille (sans jeu)", idle));
             af.Children.Add(Check("Afficher le compteur de tours (en bas à gauche)", () => _s.ShowLap, v => _s.ShowLap = v));
-            af.Children.Add(Check("Drapeau jaune : allumer tous les secteurs (sinon : le secteur où je me trouve)", () => _s.YellowAllSectors, v => _s.YellowAllSectors = v));
+            af.Children.Add(Check("Afficher le temps du tour au passage de la ligne (violet = meilleur tour)", () => _s.ShowLapTime, v => _s.ShowLapTime = v));
+            var ym = AvixUi.Combo(260, "La zone de l'incident", "Le secteur de l'incident", "Toute la carte");
+            ym.SelectedIndex = Math.Max(0, _s.YellowMode);
+            ym.SelectionChanged += (o, e) => { if (_building) return; _s.YellowMode = ym.SelectedIndex; Changed(); };
+            af.Children.Add(LabelRow("Drapeau jaune : faire clignoter", ym));
             var afCard = AvixUi.Card("Affichage", null, af);
 
             var rv = new StackPanel();
-            var pos = AvixUi.Combo(260, "Général (toutes classes)", "Catégorie (ma classe)");
+            var pos = AvixUi.Combo(260, "Général (toutes classes)", "Catégorie (ma classe)", "Alterné (général puis catégorie)");
             pos.SelectedIndex = _s.PosMode;
             pos.SelectionChanged += (o, e) => { if (_building) return; _s.PosMode = pos.SelectedIndex; Changed(); };
             rv.Children.Add(LabelRow("Position affichée", pos));
+            rv.Children.Add(TextRow("Alterné : secondes par affichage", () => _s.PosAltSeconds.ToString(), v => { int n; if (int.TryParse(v, out n)) _s.PosAltSeconds = Math.Max(2, Math.Min(30, n)); }, 60));
             var rival = AvixUi.Combo(260, "Voiture devant moi, dans ma classe", "Voiture derrière moi, dans ma classe", "Numéro de voiture choisi", "Aucun rival");
             rival.SelectedIndex = _s.RivalMode;
             rival.SelectionChanged += (o, e) => { if (_building) return; _s.RivalMode = rival.SelectedIndex; Changed(); };

@@ -8,7 +8,7 @@ namespace Avix.TrackMap.Core
     {
         sealed class Entry
         {
-            public CarInfo Car; public double Frac; public bool Player, Pit, SameClass, Rival;
+            public CarInfo Car; public double Frac; public bool Player, Pit, SameClass, Rival, Yellow;
             public string Cls; public byte Idx;
         }
 
@@ -34,9 +34,10 @@ namespace Avix.TrackMap.Core
         static bool SameCls(string a, string b) { return string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase); }
 
         /// <summary>Renvoie null si rien a envoyer (jeu arrete / menu / replay / position du pilote inconnue).</summary>
-        public static FrameData Build(RaceSnapshot s, PluginSettings cfg, ClassMapper map, int s1End, int s2End)
+        public static FrameData Build(RaceSnapshot s, PluginSettings cfg, ClassMapper map, int s1End, int s2End, YellowDetector yellow = null)
         {
             if (s == null || !s.Valid || s.Suspended) return null;
+            HashSet<string> yKeys = yellow != null ? yellow.Update(s) : null;
             double pf;
             if (!NormalizeFrac(s.Frac, out pf)) return null;
 
@@ -73,13 +74,15 @@ namespace Avix.TrackMap.Core
 
             foreach (var e in list)
             {
+                e.Yellow = yKeys != null && yKeys.Count > 0 && yKeys.Contains(e.Player ? "\u0001player" : YellowDetector.KeyOf(e.Car));
                 e.Idx = map.Index(e.Cls);
                 e.SameClass = e.Player || SameCls(e.Cls, pcls);
             }
 
             // ---- classement
             int sameCount = 0; foreach (var e in list) if (e.SameClass) sameCount++;
-            bool cat = cfg.PosMode == (int)PosMode.Category;
+            bool cat = cfg.PosMode == (int)PosMode.Category
+                || (cfg.PosMode == (int)PosMode.Alternate && ((long)Math.Floor(s.TimeMs / (Math.Max(2, cfg.PosAltSeconds) * 1000.0)) & 1) == 1);
             int position, total;
             if (!cat)
             {
@@ -111,8 +114,9 @@ namespace Avix.TrackMap.Core
             var chosen = new List<Entry>();
             chosen.Add(player);
             if (rival != null) chosen.Add(rival);
+            foreach (var e in list) if (e.Yellow && e != player && e != rival && chosen.Count < 16) chosen.Add(e);   // voitures en cause d'un jaune : toujours envoyees
             var rest = new List<Entry>();
-            foreach (var e in list) if (e != player && e != rival) rest.Add(e);
+            foreach (var e in list) if (!chosen.Contains(e)) rest.Add(e);
             if (chosen.Count + rest.Count > Proto.MaxCars)
             {
                 rest.Sort((a, b) => CircDist(a.Frac, pf).CompareTo(CircDist(b.Frac, pf)));
@@ -120,12 +124,15 @@ namespace Avix.TrackMap.Core
             }
             chosen.AddRange(rest);
 
+            int ymode = cfg.YellowMode >= 0 ? cfg.YellowMode : (cfg.YellowAllSectors ? (int)YellowMode.WholeMap : (int)YellowMode.Sector);   // -1 : reglages non nettoyes (ancien comportement)
+            if (s.YellowFlag && !player.Yellow) player.Yellow = true;   // le jeu signale un jaune la ou je suis
             var f2 = new FrameData();
             f2.Cars = new CarData[chosen.Count];
             for (int k = 0; k < chosen.Count; k++)
             {
                 var e = chosen[k];
-                int st = (e.Player ? Proto.StPlayer : 0) | (e.Rival ? Proto.StRival : 0) | (e.Pit ? Proto.StPit : 0) | (e.SameClass ? Proto.StSameClass : 0);
+                int st = (e.Player ? Proto.StPlayer : 0) | (e.Rival ? Proto.StRival : 0) | (e.Pit ? Proto.StPit : 0) | (e.SameClass ? Proto.StSameClass : 0)
+                       | (e.Yellow && ymode == (int)YellowMode.Zone ? Proto.StYellow : 0);
                 f2.Cars[k] = new CarData(ToU16(e.Frac), e.Idx, st);
             }
 
@@ -134,12 +141,12 @@ namespace Avix.TrackMap.Core
             if (rival != null) flags |= Proto.FlagRival;
             if (s.BlueFlag) flags |= Proto.FlagBlue;
             if (player.Pit) flags |= Proto.FlagPlayerInPit;
+            // Drapeau jaune : zone autour de l'incident (bit StYellow des voitures), secteur(s) concerne(s), ou toute la carte
             int sy = s.YellowSectorMask & 7;
-            if (s.YellowFlag)
-            {
-                if (cfg.YellowAllSectors) { flags |= Proto.FlagYellowAll; sy = 7; }
-                else sy |= 1 << SectorOf(pf, s1End, s2End);
-            }
+            bool anyYellow = sy != 0;
+            foreach (var e in list) if (e.Yellow) { anyYellow = true; if (ymode == (int)YellowMode.Sector) sy |= 1 << SectorOf(e.Frac, s1End, s2End); }
+            if (ymode == (int)YellowMode.WholeMap && anyYellow) { flags |= Proto.FlagYellowAll; sy = 7; }
+            if (ymode == (int)YellowMode.Zone && s.YellowSectorMask == 0) sy = 0;
             f2.Flags = (byte)flags;
             f2.SectorYellow = (byte)sy;
             f2.PosMode = (byte)(cat ? 1 : 0);
@@ -147,6 +154,11 @@ namespace Avix.TrackMap.Core
             f2.Total = (byte)Math.Min(255, total);
             f2.Label = cat ? (map.Label(pcls).Length > 0 ? map.Label(pcls) : "CLS") : "GEN";
             f2.Lap = (ushort)Math.Max(0, Math.Min(65535, s.Lap));
+            if (cfg.ShowLapTime && s.LastLapMs > 0 && s.LastLapMs < 3600000)
+            {
+                f2.LastLapMs = (uint)Math.Round(s.LastLapMs);
+                if (s.BestLapMs > 0 && Math.Abs(s.LastLapMs - s.BestLapMs) < 1) f2.LapFlags |= 1;
+            }
             return f2;
         }
 

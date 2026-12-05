@@ -28,6 +28,7 @@ namespace Avix.TrackMap.Core
         public Func<double> NowMs = () => 0;
 
         volatile ClassMapper _mapper;
+        readonly YellowDetector _yellow = new YellowDetector();   // drapeaux jaunes locaux (voitures arretees en piste)
         volatile RaceSnapshot _snap;
         TrackModel _track;
         string _ctxKey = "\u0001";
@@ -92,7 +93,7 @@ namespace Avix.TrackMap.Core
             var p = new Preview();
             var t = CurrentTrack; var s = _snap;
             if (t != null) p.Points = t.GetPoints();
-            if (t != null && s != null && s.Valid) { try { p.Frame = FrameBuilder.Build(s, Settings, _mapper, t.S1End, t.S2End); } catch (Exception) { } }
+            if (t != null && s != null && s.Valid) { try { p.Frame = FrameBuilder.Build(s, Settings, _mapper, t.S1End, t.S2End, _yellow); } catch (Exception) { } }
             return p;
         }
 
@@ -192,7 +193,7 @@ namespace Avix.TrackMap.Core
             lock (_gate) { t = _track; }
             if (s == null || t == null) return null;
             if (NowMs() - s.TimeMs > FreshMs) return null;
-            return FrameBuilder.Build(s, Settings, _mapper, t.S1End, t.S2End);
+            return FrameBuilder.Build(s, Settings, _mapper, t.S1End, t.S2End, _yellow);
         }
 
         // ------------------------------------------------------------------ commandes
