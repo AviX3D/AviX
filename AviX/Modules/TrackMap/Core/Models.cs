@@ -96,9 +96,11 @@ namespace Avix.TrackMap.Core
             TrackColor = Rgb.Parse(TrackColor, new Rgb(0x46, 0x4A, 0x5A)).ToHex();
             if (ClassTable == null || ClassTable.Count == 0) ClassTable = ClassMapper.DefaultTable();
             var t = new List<ClassEntry>();
+            var seenMatch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // Newtonsoft ajoute la liste lue a la table par defaut : on retire les doublons
             foreach (var e in ClassTable)
             {
                 if (e == null || string.IsNullOrWhiteSpace(e.Match)) continue;
+                if (!seenMatch.Add(e.Match.Trim())) continue;
                 t.Add(new ClassEntry(e.Match.Trim(), Math.Max(0, Math.Min(7, e.Index)), ClassMapper.CleanLabel(e.Label)));
                 if (t.Count >= 40) break;
             }
