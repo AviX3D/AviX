@@ -14,6 +14,8 @@ namespace Avix.TrackMap
         readonly CobsStreamDecoder _dec = new CobsStreamDecoder();
         readonly object _wlock = new object();
         volatile bool _closed;
+        int _writeFails;
+        const int MaxWriteFails = 4;
 
         public string Description { get; private set; }
         public bool IsSerial { get { return true; } }
@@ -34,7 +36,7 @@ namespace Avix.TrackMap
             {
                 _port = new SerialPort(portName.Trim(), 921600, Parity.None, 8, StopBits.One)
                 {
-                    ReadTimeout = 200, WriteTimeout = 500,
+                    ReadTimeout = 200, WriteTimeout = 1500,
                     DtrEnable = true,    // le CDC natif de l'ESP32-S3 considere le port "ouvert" quand DTR est a 1
                     RtsEnable = false
                 };
@@ -71,8 +73,24 @@ namespace Avix.TrackMap
         {
             if (_closed) return;
             byte[] framed = Cobs.EncodeFramed(packet);
-            try { lock (_wlock) { _port.Write(framed, 0, framed.Length); } }
-            catch (Exception ex) { var f = Failed; if (f != null && !_closed) f("port serie : " + ex.Message); }
+            try
+            {
+                lock (_wlock) { _port.Write(framed, 0, framed.Length); }
+                _writeFails = 0;
+            }
+            catch (Exception ex)
+            {
+                // Un ecrit qui expire (ESP occupe a ecrire en flash, USB sature : "delai de semaphore") n'est pas une
+                // deconnexion : on jette le paquet (le protocole le renvoie) et on ne coupe qu'apres plusieurs echecs de suite.
+                bool transient = (ex is TimeoutException || ex is System.IO.IOException) && _port.IsOpen;
+                if (transient && ++_writeFails < MaxWriteFails)
+                {
+                    try { _port.DiscardOutBuffer(); } catch (Exception) { }
+                    return;
+                }
+                _writeFails = 0;
+                var f = Failed; if (f != null && !_closed) f("port serie : " + ex.Message);
+            }
         }
 
         public void SendDiscover(byte[] packet) { Send(packet); }
