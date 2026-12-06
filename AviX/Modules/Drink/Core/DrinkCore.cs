@@ -17,24 +17,194 @@ namespace Avix.Drink.Core
     public enum DrinkMode { OnePush = 0, Hold = 1 }
     public enum PumpState { Off, On, Rev }
 
-    /// <summary>Declencheur : bouton d'un volant / button box / pedalier (DirectInput) ou touche du clavier.</summary>
+    /// <summary>Declencheur : bouton d'un volant / button box / pedalier / croix (DirectInput) ou touche du clavier.</summary>
     public class DrinkBinding
     {
         public string Type = "";          // "gamepad" | "keyboard" | "" (aucun)
-        public string DeviceGuid = "";    // instance DirectInput (vide = n'importe quel peripherique du meme nom)
+        public string DeviceGuid = "";    // instance DirectInput (peut changer si on change de port USB)
+        public string ProductGuid = "";   // modele DirectInput (identique pour deux boxes du meme modele)
         public string DeviceName = "";
-        public int Button = -1;           // index 0..127
+        public int Ordinal = 0;           // rang parmi les peripheriques du meme modele (deux button box identiques)
+        public int Button = -1;           // 0..127 = bouton, 128..143 = croix / POV (voir DrinkPads)
         public int Key = 0;               // code de touche virtuelle Windows (VK_*)
         public string KeyName = "";
-        public bool IsSet { get { return (Type == "gamepad" && Button >= 0) || (Type == "keyboard" && Key > 0); } }
+        public bool IsSet { get { return (Type == "gamepad" && Button >= 0 && Button < DrinkPads.VirtualCount) || (Type == "keyboard" && Key > 0); } }
         public string Text
         {
             get
             {
-                if (Type == "gamepad" && Button >= 0) return "Bouton " + (Button + 1) + (DeviceName != "" ? " de « " + DeviceName + " »" : "");
+                if (Type == "gamepad" && Button >= 0) return DrinkPads.ButtonText(Button) + (DeviceName != "" ? " de « " + DeviceName + (Ordinal > 0 ? " #" + (Ordinal + 1) : "") + " »" : "");
                 if (Type == "keyboard" && Key > 0) return "Touche " + (KeyName != "" ? KeyName : "code " + Key);
                 return "Aucun bouton choisi";
             }
+        }
+    }
+
+    /// <summary>Un peripherique DirectInput vu par le plugin (sans SharpDX : sert au choix du peripherique, teste sous Linux).</summary>
+    public class DrinkPadInfo
+    {
+        public Guid Instance, Product;
+        public string Name = "";
+        public int Ordinal;               // rang parmi les peripheriques du meme modele (ordre d'enumeration)
+        public int Buttons, Povs;
+        public string Kind = "";          // volant, button box, pedalier... (type DirectInput, pour l'affichage)
+        public string Label { get { return Name + (Ordinal > 0 ? " #" + (Ordinal + 1) : ""); } }
+    }
+
+    /// <summary>
+    ///  Boutons « virtuels » d'un peripherique : 0..127 = boutons DirectInput, 128..143 = 4 croix (POV) x 4 directions.
+    ///  Lecture en deux temps a chaque cycle : les evenements bufferises (ApplyUpdate, rien ne se perd entre deux lectures :
+    ///  impulsions courtes des encodeurs et palettes de button box) puis l'etat courant (SetState). Down(i) = enfonce OU vu
+    ///  enfonce depuis le dernier cycle. EndCycle() memorise l'etat pour detecter les nouveaux appuis.
+    /// </summary>
+    public sealed class DrinkPadButtons
+    {
+        public readonly bool[] Cur = new bool[DrinkPads.VirtualCount], Prev = new bool[DrinkPads.VirtualCount], Latch = new bool[DrinkPads.VirtualCount];
+        readonly int[] _povPressed = { -1, -1, -1, -1 };   // derniere valeur de croix non centree (pour la direction apprise)
+
+        public bool Down(int i) { return i >= 0 && i < Cur.Length && (Cur[i] || Latch[i]); }
+
+        /// <summary>Evenement bufferise DirectInput (JoystickUpdate.RawOffset / Value).</summary>
+        public void ApplyUpdate(int rawOffset, int value)
+        {
+            if (rawOffset >= DrinkPads.ButtonOffset && rawOffset < DrinkPads.ButtonOffset + 128)
+            {
+                if ((value & 0x80) != 0) Latch[rawOffset - DrinkPads.ButtonOffset] = true;
+            }
+            else if (rawOffset >= DrinkPads.PovOffset && rawOffset < DrinkPads.PovOffset + 16 && (rawOffset - DrinkPads.PovOffset) % 4 == 0)
+            {
+                int pov = (rawOffset - DrinkPads.PovOffset) / 4, dirs = DrinkPads.PovDirs(value);
+                if (dirs == 0) return;
+                _povPressed[pov] = value;
+                for (int d = 0; d < 4; d++) if ((dirs & (1 << d)) != 0) Latch[DrinkPads.PovBase + pov * 4 + d] = true;
+            }
+        }
+
+        /// <summary>Etat courant (JoystickState.Buttons / PointOfViewControllers).</summary>
+        public void SetState(bool[] buttons, int[] povs)
+        {
+            for (int i = 0; i < 128; i++) Cur[i] = buttons != null && i < buttons.Length && buttons[i];
+            for (int p = 0; p < 4; p++)
+            {
+                int v = povs != null && p < povs.Length ? povs[p] : -1, dirs = DrinkPads.PovDirs(v);
+                if (dirs != 0) _povPressed[p] = v;
+                for (int d = 0; d < 4; d++) Cur[DrinkPads.PovBase + p * 4 + d] = (dirs & (1 << d)) != 0;
+            }
+        }
+
+        /// <summary>Premier nouvel appui de ce cycle (apprentissage), -1 si aucun. Croix : la direction la plus proche.</summary>
+        public int FirstNewPress()
+        {
+            for (int i = 0; i < 128; i++) if (Down(i) && !Prev[i]) return i;
+            for (int p = 0; p < 4; p++)
+            {
+                bool rose = false;
+                for (int d = 0; d < 4; d++) { int i = DrinkPads.PovBase + p * 4 + d; if (Down(i) && !Prev[i]) rose = true; }
+                if (!rose) continue;
+                int dir = DrinkPads.PovPrimary(_povPressed[p]);
+                if (dir >= 0) return DrinkPads.PovBase + p * 4 + dir;
+            }
+            return -1;
+        }
+
+        /// <summary>Fin de cycle : l'etat courant devient la reference, les appuis memorises sont consommes.</summary>
+        public void EndCycle() { Array.Copy(Cur, Prev, Cur.Length); Array.Clear(Latch, 0, Latch.Length); }
+
+        /// <summary>Nouvelle reference sans rien declencher (debut d'apprentissage, peripherique (re)branche).</summary>
+        public void Baseline() { Array.Copy(Cur, Prev, Cur.Length); Array.Clear(Latch, 0, Latch.Length); }
+    }
+
+    public static class DrinkPads
+    {
+        public const int PovBase = 128, VirtualCount = 144;
+        public const int PovOffset = 32, ButtonOffset = 48;                // offsets DIJOYSTATE2 (JoystickUpdate.RawOffset)
+        static readonly string[] DirNames = { "haut", "droite", "bas", "gauche" };
+
+        /// <summary>Directions enfoncees d'une croix (bit 0 haut, 1 droite, 2 bas, 3 gauche) ; les diagonales comptent pour les deux.</summary>
+        public static int PovDirs(int value)
+        {
+            if (value < 0 || value >= 36000) return 0;                     // centre (-1 / 0xFFFF / 65535)
+            double a = value / 100.0;
+            int m = 0;
+            if (a >= 292.5 || a <= 67.5) m |= 1;
+            if (a >= 22.5 && a <= 157.5) m |= 2;
+            if (a >= 112.5 && a <= 247.5) m |= 4;
+            if (a >= 202.5 && a <= 337.5) m |= 8;
+            return m;
+        }
+
+        /// <summary>Direction la plus proche (0 haut, 1 droite, 2 bas, 3 gauche), -1 si centre.</summary>
+        public static int PovPrimary(int value)
+        {
+            if (value < 0 || value >= 36000) return -1;
+            return (int)Math.Round(value / 9000.0) % 4;
+        }
+
+        public static string ButtonText(int b)
+        {
+            if (b < PovBase) return "Bouton " + (b + 1);
+            int pov = (b - PovBase) / 4, dir = (b - PovBase) % 4;
+            return "Croix" + (pov > 0 ? " " + (pov + 1) : "") + " " + DirNames[dir];
+        }
+
+        /// <summary>Rang de chaque peripherique parmi ceux du meme modele (meme ProductGuid, sinon meme nom), dans l'ordre d'enumeration.</summary>
+        public static void AssignOrdinals(IList<DrinkPadInfo> pads)
+        {
+            for (int i = 0; i < pads.Count; i++)
+            {
+                int n = 0;
+                for (int j = 0; j < i; j++) if (SameModel(pads[i], pads[j])) n++;
+                pads[i].Ordinal = n;
+            }
+        }
+
+        static bool SameModel(DrinkPadInfo a, DrinkPadInfo b)
+        {
+            if (a.Product != Guid.Empty && b.Product != Guid.Empty) return a.Product == b.Product;
+            return string.Equals(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        ///  Retrouve le peripherique du declencheur : instance exacte, puis meme modele (rang), puis meme nom (rang), puis nom approchant
+        ///  (reglage repris de l'appli Windows, nom SDL). Sans aucune info : seulement s'il n'y a qu'un peripherique. -1 = absent.
+        /// </summary>
+        public static int Match(DrinkBinding b, IList<DrinkPadInfo> pads)
+        {
+            if (b == null || pads == null || pads.Count == 0) return -1;
+            Guid g;
+            if (Guid.TryParse(b.DeviceGuid ?? "", out g) && g != Guid.Empty)
+                for (int i = 0; i < pads.Count; i++) if (pads[i].Instance == g) return i;
+            if (Guid.TryParse(b.ProductGuid ?? "", out g) && g != Guid.Empty)
+            {
+                int r = Pick(pads, p => p.Product == g, b.Ordinal);
+                if (r >= 0) return r;
+            }
+            string name = (b.DeviceName ?? "").Trim();
+            if (name != "")
+            {
+                int r = Pick(pads, p => string.Equals(p.Name.Trim(), name, StringComparison.OrdinalIgnoreCase), b.Ordinal);
+                if (r >= 0) return r;
+                if (name.Length >= 4 && (b.DeviceGuid ?? "") == "" && (b.ProductGuid ?? "") == "")   // nom approchant : reglage de l'appli seulement
+                {
+                    var loose = new List<int>();
+                    for (int i = 0; i < pads.Count; i++)
+                    {
+                        string n = pads[i].Name.Trim();
+                        if (n.Length >= 4 && (n.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0)) loose.Add(i);
+                    }
+                    if (loose.Count == 1) return loose[0];
+                }
+            }
+            // reglage repris de l'ancienne appli (aucun GUID DirectInput) : un seul peripherique branche = c'est lui
+            if ((b.DeviceGuid ?? "") == "" && (b.ProductGuid ?? "") == "" && pads.Count == 1) return 0;
+            return -1;
+        }
+
+        // meme modele : uniquement au meme rang (si la box #2 est debranchee, on ne se rabat pas sur la box #1)
+        static int Pick(IList<DrinkPadInfo> pads, Func<DrinkPadInfo, bool> same, int ordinal)
+        {
+            for (int i = 0; i < pads.Count; i++) if (same(pads[i]) && pads[i].Ordinal == ordinal) return i;
+            return -1;
         }
     }
 
@@ -62,6 +232,8 @@ namespace Avix.Drink.Core
             if (Binding == null) Binding = new DrinkBinding();
             if (Binding.Type == null) Binding.Type = "";
             if (Binding.DeviceGuid == null) Binding.DeviceGuid = "";
+            if (Binding.ProductGuid == null) Binding.ProductGuid = "";
+            if (Binding.Ordinal < 0) Binding.Ordinal = 0;
             if (Binding.DeviceName == null) Binding.DeviceName = "";
             if (Binding.KeyName == null) Binding.KeyName = "";
             DoseMs = Math.Max(DoseMinMs, Math.Min(DoseMaxMs, DoseMs));
