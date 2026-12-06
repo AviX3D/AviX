@@ -10,7 +10,7 @@ Un seul plugin [SimHub](https://www.simhubdash.com/) pour tous les produits [AVI
 | Wind | 2 ventilateurs PC pilotés par un Arduino (comme ShakeIt Wind) |
 | LED Dash | shift-lights et alertes pour les dashboards à LED |
 | LMU Dash Switcher | le bon dashboard pour chaque voiture de Le Mans Ultimate |
-| LightBox | matrice LED : rapport, shift lights, drapeaux, spotter, pit limiter (firmware SimHub d'origine ou firmware AviX) |
+| LightBox | matrice LED : rapport, shift lights, drapeaux, spotter, pit limiter (firmware SimHub d'origine ou firmware AviX) + studio : dessins animés, images / GIF, textes avec valeurs du jeu, scènes perso |
 | Lap Timer | écran VoCore 4" : ses dashboards s'installent tout seuls dans SimHub |
 | Drink | box AVIX Drink : boire en roulant avec un bouton du volant (remplace l'appli Windows) |
 

@@ -4,7 +4,7 @@
 //  Mode "Firmware AviX" : AviX dessine l'image et l'envoie a la carte (firmware/AVIX_LightBox) ; l'appareil SimHub doit etre desactive.
 // Proprietes (prefixe AviX.LightBox.) : Scene, Rapport, ShiftLeds (0-8), Drapeau, CouleurDrapeau, SpotterGauche, SpotterDroite,
 //   PitLimiter, ZoneRouge, Connecte, Port, Mode.
-// Actions : ToggleLightBox, Test (mire de test 5 s).
+// Actions : ToggleLightBox, Test (mire de test 5 s), Perso1..Perso8 (boutons des scenes perso du studio).
 using System;
 using System.Diagnostics;
 using GameReaderCommon;
@@ -24,6 +24,14 @@ namespace Avix.LightBox
         long _lastDataMs = -100000;
         double _testUntil = -1;
         int _errCount;
+        // studio : boutons perso (actions Perso1..8), proprietes lues pour les regles / textes, apercu d'une creation
+        readonly bool[] _slotOn = new bool[LbIds.Buttons + 1];
+        readonly double[] _slotUntil = new double[LbIds.Buttons + 1], _slotSince = new double[LbIds.Buttons + 1];
+        System.Collections.Generic.Dictionary<string, object> _props = new System.Collections.Generic.Dictionary<string, object>();
+        System.Collections.Generic.List<string> _needed = new System.Collections.Generic.List<string>();
+        double _neededAt = -10;
+        LbCreation _preview; double _previewUntil = -1, _previewStart;
+        volatile LightBoxFrame _lastFrame;
 
         public override string Id { get { return "LightBox"; } }
         public override string Title { get { return "LightBox"; } }
@@ -69,6 +77,7 @@ namespace Avix.LightBox
 
             this.AddAction("ToggleLightBox", (a, b) => { Settings.Enabled = !Settings.Enabled; Save(); });
             this.AddAction("Test", (a, b) => StartTest());
+            for (int i = 1; i <= LbIds.Buttons; i++) { int k = i; this.AddAction("Perso" + k, (a, b) => PressButton(k)); }
             ApplyMode();
         }
 
@@ -81,6 +90,24 @@ namespace Avix.LightBox
 
         public void StartTest() { _testUntil = Now + 5; }
 
+        /// <summary>Bouton perso n (action AviX.LightBox.Perso n) : allume les scenes perso liees a ce bouton.</summary>
+        public void PressButton(int n)
+        {
+            if (n < 1 || n > LbIds.Buttons) return;
+            double now = Now, dur = -1;
+            foreach (var r in Settings.Rules) if (r.Enabled && r.Trigger == LbTrigger.Button && r.Button == n) dur = Math.Max(dur, r.Duration);
+            if (dur < 0) return;
+            if (dur == 0) { _slotOn[n] = !_slotOn[n]; _slotUntil[n] = 0; }
+            else { _slotOn[n] = false; _slotUntil[n] = now + dur; }
+            _slotSince[n] = now;
+        }
+
+        public bool ButtonActive(int n) { return n >= 1 && n <= LbIds.Buttons && (_slotOn[n] || Now < _slotUntil[n]); }
+
+        /// <summary>Montre une creation sur la LightBox (et l'apercu) pendant quelques secondes.</summary>
+        public void PreviewCreation(LbCreation c, double seconds) { _preview = c == null ? null : c.Clone(); _previewStart = Now; _previewUntil = c == null ? -1 : Now + seconds; }
+        public bool PreviewRunning { get { return _preview != null && Now < _previewUntil; } }
+
         LightBoxFrame Compute()
         {
             if (TestRunning) return LightBoxRenderer.TestPattern(Settings, Now);
@@ -88,7 +115,19 @@ namespace Avix.LightBox
             // donnees perimees (SimHub ne tourne plus ou jeu ferme) : rien d'affiche
             if (_clock.ElapsedMilliseconds - System.Threading.Interlocked.Read(ref _lastDataMs) > 1000) inp = new LightBoxInput();
             inp.Time = Now;
-            return LightBoxRenderer.Render(inp, Settings);
+            inp.Props = _props;
+            inp.Clock = DateTime.Now;
+            var slots = new bool[LbIds.Buttons + 1];
+            for (int i = 1; i <= LbIds.Buttons; i++) slots[i] = ButtonActive(i);
+            inp.Slots = slots; inp.SlotSince = (double[])_slotSince.Clone();
+            // le studio peut modifier les reglages pendant le calcul (autre fil) : en cas d'accroc, on garde l'image precedente
+            try
+            {
+                var f = PreviewRunning ? LightBoxRenderer.RenderCreation(_preview, inp, Settings, _previewStart) : LightBoxRenderer.Render(inp, Settings);
+                _lastFrame = f;
+                return f;
+            }
+            catch (Exception) { return _lastFrame ?? new LightBoxFrame(Settings.Width, LightBoxSettings.Height); }
         }
 
         public override void DataUpdate(PluginManager pluginManager, ref GameData data)
@@ -96,9 +135,27 @@ namespace Avix.LightBox
             try
             {
                 _input = LightBoxAdapter.Read(data, Now);
+                ReadProps(pluginManager);
                 System.Threading.Interlocked.Exchange(ref _lastDataMs, _clock.ElapsedMilliseconds);
             }
             catch (Exception ex) { if (_errCount++ < 5) SimHub.Logging.Current.Error("AVIX LightBox DataUpdate : " + ex); }
+        }
+
+        /// <summary>Lit les proprietes SimHub dont les regles et les textes du studio ont besoin (liste recalculee chaque seconde).</summary>
+        void ReadProps(PluginManager pm)
+        {
+            if (pm == null) return;
+            if (Now - _neededAt > 1) { _needed = LbProps.Needed(Settings); _neededAt = Now; }
+            if (_needed.Count == 0) { if (_props.Count > 0) _props = new System.Collections.Generic.Dictionary<string, object>(); return; }
+            var d = new System.Collections.Generic.Dictionary<string, object>();
+            foreach (var n in _needed) { try { d[n] = pm.GetPropertyValue(n); } catch (Exception) { d[n] = null; } }
+            _props = d;
+        }
+
+        /// <summary>Valeur actuelle d'une propriete SimHub (pour l'editeur de regles).</summary>
+        public object PropertyNow(string name)
+        {
+            try { return PluginManager == null ? null : PluginManager.GetPropertyValue(LbProps.Resolve(name)); } catch (Exception) { return null; }
         }
 
         public void Save() { try { Settings.Sanitize(); this.SaveCommonSettings(SettingsKey, Settings); } catch (Exception ex) { SimHub.Logging.Current.Error("AVIX LightBox reglages : " + ex.Message); } }

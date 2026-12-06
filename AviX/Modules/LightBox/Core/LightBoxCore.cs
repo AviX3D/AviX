@@ -11,7 +11,7 @@ using System.Text;
 namespace Avix.LightBox.Core
 {
     public enum LightBoxMode { SimHubDevice = 0, AviXFirmware = 1 }
-    public enum LightBoxIdleMode { Text = 0, Image = 1 }
+    public enum LightBoxIdleMode { Text = 0, Image = 1, Creation = 2 }
 
     public struct Rgb
     {
@@ -36,7 +36,7 @@ namespace Avix.LightBox.Core
     }
 
     /// <summary>Reglages de la LightBox (fichier PluginsData\Common\AviX.LightBox_Settings.json).</summary>
-    public class LightBoxSettings
+    public partial class LightBoxSettings
     {
         public int Version = 1;
         public bool Enabled = true;
@@ -66,6 +66,13 @@ namespace Avix.LightBox.Core
         public bool IdleImageBlink = false;     // le dessin clignote doucement
         public List<string> Priority;           // ordre des scenes prioritaires (le rapport passe toujours en dernier) ; null = defaut (rempli par Sanitize : pas de liste doublee par Newtonsoft)
         public static readonly string[] DefaultPriority = { "Spotter", "PitLimiter", "Flag", "Redline" };
+        // ---- studio (v1.3) : creations (dessins animes, images importees, textes avec valeurs du jeu), regles, apparence des scenes
+        public List<LbCreation> Creations;      // null = aucune (rempli par Sanitize : pas de liste doublee par Newtonsoft)
+        public List<LbRule> Rules;              // scenes perso : "quand <condition> afficher <creation>"
+        public string IdleCreationId = "";      // hors course : une creation (IdleMode = Creation)
+        public string BackgroundCreationId = ""; // en course : creation en fond, derriere le rapport et les shift lights
+        public double BackgroundDim = 35;       // % de luminosite du fond
+        public Dictionary<string, string> Skins; // scene d'origine -> creation qui la remplace (cles : LbSkins.Keys)
         public bool ShowGear = true, ShowShift = true, ShowFlags = true, ShowSpotter = true, ShowPitLimiter = true, ShowRedline = true;
         public double ShiftStartPct = 80;       // les shift lights commencent a s'allumer
         public double ShiftPct = 95;            // moment ideal pour passer (tout en bleu)
@@ -93,13 +100,20 @@ namespace Avix.LightBox.Core
             if (Port == null) Port = "";
             if (!Enum.IsDefined(typeof(LightBoxMode), Mode)) Mode = LightBoxMode.SimHubDevice;
             if (!Enum.IsDefined(typeof(LightBoxIdleMode), IdleMode)) IdleMode = LightBoxIdleMode.Text;
+            BackgroundDim = Clamp(BackgroundDim, 5, 100);
             if (IdleText == null) IdleText = "AVIX 3D";
             if (IdleText.Length > 60) IdleText = IdleText.Substring(0, 60);
             IdleSpeed = Clamp(IdleSpeed, 0, 30);
             IdleImage = CleanImage(IdleImage);
-            // ordre des scenes : chaque scene connue une seule fois (JSON abime, ancienne version, doublon apres fusion de listes)
+            SanitizeStudio();
+            // ordre des scenes : chaque scene connue une seule fois (JSON abime, ancienne version, doublon apres fusion de listes) ;
+            // scenes perso = "Rule:<id>" (une nouvelle regle arrive en tete)
+            var known = new List<string>(DefaultPriority);
+            foreach (var r in Rules) known.Add(LbRule.Key(r.Id));
             var ok = new List<string>();
-            if (Priority != null) foreach (var p in Priority) if (p != null && Array.IndexOf(DefaultPriority, p) >= 0 && !ok.Contains(p)) ok.Add(p);
+            if (Priority != null) foreach (var p in Priority) if (p != null && known.Contains(p) && !ok.Contains(p)) ok.Add(p);
+            int front = 0;
+            foreach (var r in Rules) { string k = LbRule.Key(r.Id); if (!ok.Contains(k)) ok.Insert(front++, k); }
             foreach (var p in DefaultPriority) if (!ok.Contains(p)) ok.Add(p);
             Priority = ok;
         }
@@ -152,9 +166,14 @@ namespace Avix.LightBox.Core
         /// <summary>null = le jeu ne dit pas ou est le jaune ; true/false = jaune dans MON secteur (LMU / rFactor 2).</summary>
         public bool? YellowInMySector;
         public double Time;                      // secondes (animations)
+        // studio (v1.3)
+        public Dictionary<string, object> Props; // valeurs des proprietes SimHub utilisees par les regles et les textes (nom -> valeur)
+        public bool[] Slots;                     // boutons perso 1..8 (actions AviX.LightBox.Perso1..8) actifs
+        public double[] SlotSince;               // instant d'activation de chaque bouton (les animations repartent du debut)
+        public DateTime Clock;                   // heure locale (texte {Heure})
     }
 
-    public enum LightBoxScene { Off, Idle, Gear, Redline, Flag, PitLimiter, Spotter, Test, Abs, Tc }
+    public enum LightBoxScene { Off, Idle, Gear, Redline, Flag, PitLimiter, Spotter, Test, Abs, Tc, Custom }
 
     public sealed class LightBoxFrame
     {
@@ -162,6 +181,7 @@ namespace Avix.LightBox.Core
         public readonly Rgb[] Pixels;            // [y * Width + x], y = 0 en haut
         public LightBoxScene Scene;
         public string Flag = "";                 // nom du drapeau affiche
+        public string Custom = "";               // nom de la creation affichee (scene perso, apparence perso, fond)
         public int ShiftLevel;                   // 0..8 (shift lights allumees)
         public LightBoxFrame(int w, int h) { Width = w; Height = h; Pixels = new Rgb[w * h]; }
         public Rgb this[int x, int y] { get { return Pixels[y * Width + x]; } set { if (x >= 0 && x < Width && y >= 0 && y < Height) Pixels[y * Width + x] = value; } }
@@ -170,7 +190,7 @@ namespace Avix.LightBox.Core
     }
 
     /// <summary>Dessine l'image de la LightBox a partir des donnees de jeu.</summary>
-    public static class LightBoxRenderer
+    public static partial class LightBoxRenderer
     {
         // police 5x7 : 7 lignes de 5 bits (bit 4 = colonne de gauche)
         static readonly Dictionary<char, byte[]> Font = new Dictionary<char, byte[]>
@@ -220,6 +240,16 @@ namespace Avix.LightBox.Core
             { '/', new byte[] { 0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10 } },
             { '+', new byte[] { 0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00 } },
             { '\'', new byte[] { 0x04, 0x04, 0x08, 0x00, 0x00, 0x00, 0x00 } },
+            { '%', new byte[] { 0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03 } },
+            { '#', new byte[] { 0x0A, 0x0A, 0x1F, 0x0A, 0x1F, 0x0A, 0x0A } },
+            { '=', new byte[] { 0x00, 0x00, 0x1F, 0x00, 0x1F, 0x00, 0x00 } },
+            { '<', new byte[] { 0x02, 0x04, 0x08, 0x10, 0x08, 0x04, 0x02 } },
+            { '>', new byte[] { 0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08 } },
+            { '(', new byte[] { 0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02 } },
+            { ')', new byte[] { 0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08 } },
+            { '*', new byte[] { 0x00, 0x04, 0x15, 0x0E, 0x15, 0x04, 0x00 } },
+            { ',', new byte[] { 0x00, 0x00, 0x00, 0x00, 0x0C, 0x04, 0x08 } },
+            { '_', new byte[] { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1F } },
         };
 
         /// <summary>Texte pret a afficher : majuscules, accents retires, caracteres inconnus remplaces par une espace.</summary>
@@ -240,7 +270,20 @@ namespace Avix.LightBox.Core
         {
             var f = new LightBoxFrame(s.Width, LightBoxSettings.Height);
             if (d == null || !s.Enabled) { f.Scene = LightBoxScene.Off; return f; }
-            if (!d.GameRunning) { f.Scene = LightBoxScene.Idle; if (s.ShowIdle) DrawIdle(f, d.Time, s); return f; }
+            RenderBase(f, d, s);
+            DrawOverlays(f, d, s);
+            return f;
+        }
+
+        static void RenderBase(LightBoxFrame f, LightBoxInput d, LightBoxSettings s)
+        {
+            if (!d.GameRunning)
+            {
+                if (DrawActiveRule(f, d, s, true)) return;
+                f.Scene = LightBoxScene.Idle;
+                if (s.ShowIdle) DrawIdle(f, d, s);
+                return;
+            }
             bool blink = ((int)Math.Floor(d.Time * 6)) % 2 == 0;      // 3 Hz
 
             var order = s.Priority != null && s.Priority.Count > 0 ? s.Priority : new List<string>(LightBoxSettings.DefaultPriority);
@@ -248,33 +291,44 @@ namespace Avix.LightBox.Core
             {
                 switch (scene)
                 {
+                    default:
+                        if (DrawRuleByKey(f, d, s, scene, false)) return;
+                        break;
                     case "Spotter":
-                        if (s.ShowSpotter && (d.SpotterLeft || d.SpotterRight)) { DrawSpotter(f, d, s, blink); return f; }
+                        if (s.ShowSpotter && (d.SpotterLeft || d.SpotterRight)) { DrawSpotter(f, d, s, blink); return; }
                         break;
                     case "PitLimiter":
-                        if (s.ShowPitLimiter && d.PitLimiter) { DrawPit(f, d, s); return f; }
+                        if (s.ShowPitLimiter && d.PitLimiter) { DrawPit(f, d, s); return; }
                         break;
                     case "Flag":
                         string flag = s.ShowFlags ? CurrentFlag(d, s) : "";
-                        if (flag != "") { DrawFlag(f, flag, d, s, blink); return f; }
+                        if (flag != "") { DrawFlag(f, flag, d, s, blink); return; }
                         break;
                     case "Redline":
                         if (s.ShowRedline && d.RpmPct >= s.RedlinePct && !d.Paused)
                         {
                             f.Scene = LightBoxScene.Redline;
+                            if (DrawSkin(f, "Redline", d, s)) return;
                             if (blink) f.Fill(Rgb.Parse(s.ShiftHighColor, new Rgb(255, 32, 32)));
-                            return f;
+                            return;
                         }
                         break;
                 }
             }
             DrawGear(f, d, s, blink);
-            return f;
+            return;
         }
 
         /// <summary>Hors course : texte perso qui defile (par defaut "AVIX 3D"), ou dessin perso.</summary>
-        static void DrawIdle(LightBoxFrame f, double time, LightBoxSettings s)
+        static void DrawIdle(LightBoxFrame f, LightBoxInput d, LightBoxSettings s)
         {
+            double time = d.Time;
+            if (s.IdleMode == LightBoxIdleMode.Creation)
+            {
+                var cr = s.FindCreation(s.IdleCreationId);
+                if (cr != null) { f.Custom = cr.Name; DrawCreation(f, cr, d, s, 0, 1); }
+                return;
+            }
             if (s.IdleMode == LightBoxIdleMode.Image)
             {
                 double k = s.IdleImageBlink ? 0.55 + 0.45 * Math.Cos(time * Math.PI) : 1;   // respiration lente (2 s)
@@ -342,6 +396,7 @@ namespace Avix.LightBox.Core
         static void DrawFlag(LightBoxFrame f, string flag, LightBoxInput d, LightBoxSettings s, bool blink)
         {
             f.Scene = LightBoxScene.Flag; f.Flag = flag;
+            if (DrawSkin(f, "Flag:" + flag, d, s)) return;
             var c = FlagColor(flag, s);
             if (flag == "Damier")
             {   // damier 2x2 qui defile
@@ -364,6 +419,7 @@ namespace Avix.LightBox.Core
         static void DrawPit(LightBoxFrame f, LightBoxInput d, LightBoxSettings s)
         {
             f.Scene = LightBoxScene.PitLimiter;
+            if (DrawSkin(f, "PitLimiter", d, s)) return;
             var c = Rgb.Parse(s.PitColor, new Rgb(32, 96, 255));
             var w = new Rgb(255, 255, 255);
             // chevrons qui defilent vers la droite
@@ -381,6 +437,7 @@ namespace Avix.LightBox.Core
         static void DrawSpotter(LightBoxFrame f, LightBoxInput d, LightBoxSettings s, bool blink)
         {
             f.Scene = LightBoxScene.Spotter;
+            if (DrawSkin(f, d.SpotterLeft && d.SpotterRight ? "SpotterBoth" : (d.SpotterLeft ? "SpotterLeft" : "SpotterRight"), d, s)) return;
             var c = Rgb.Parse(s.SpotterColor, new Rgb(255, 140, 0));
             if (!blink) return;                       // clignote plein / eteint
             int half = f.Width / 2;                   // fleche(s) vers le cote ou se trouve la voiture
@@ -413,6 +470,7 @@ namespace Avix.LightBox.Core
         static void DrawGear(LightBoxFrame f, LightBoxInput d, LightBoxSettings s, bool blink)
         {
             f.Scene = LightBoxScene.Gear;
+            DrawBackground(f, d, s);
             int level = s.ShowShift ? ShiftLevel(d.RpmPct, s) : 0;
             f.ShiftLevel = level;
             bool now = level >= 8;
@@ -437,8 +495,8 @@ namespace Avix.LightBox.Core
             char g; Rgb gc;
             bool abs = s.ShowAbs && d.AbsActive, tc = s.ShowTc && d.TcActive;
             if (abs && tc) { abs = blink; tc = !blink; }       // les deux : alternent
-            if (abs) { g = 'A'; gc = Rgb.Parse(s.AbsColor, new Rgb(255, 140, 0)); f.Scene = LightBoxScene.Abs; }
-            else if (tc) { g = 'T'; gc = Rgb.Parse(s.TcColor, new Rgb(0, 200, 255)); f.Scene = LightBoxScene.Tc; }
+            if (abs) { f.Scene = LightBoxScene.Abs; if (SkinFull(f, "Abs", d, s)) return; g = 'A'; gc = Rgb.Parse(s.AbsColor, new Rgb(255, 140, 0)); }
+            else if (tc) { f.Scene = LightBoxScene.Tc; if (SkinFull(f, "Tc", d, s)) return; g = 'T'; gc = Rgb.Parse(s.TcColor, new Rgb(0, 200, 255)); }
             else
             {
                 if (!s.ShowGear) return;

@@ -270,6 +270,11 @@ Priorité des scènes (par défaut) : spotter > pit limiter > drapeau > zone rou
 - **ordre de priorité** des scènes en course (▲ ▼), le rapport + shift lights restant en dernier ;
 - couleurs de tous les drapeaux, de l'ABS (A) et de l'antipatinage (T).
 
+**Studio** (v1.3, mode Firmware AviX) : mettre vraiment ce qu'on veut sur la LightBox.
+- **Mes créations** : dessins **image par image** (animations jusqu'à 120 images, vitesse 0,5-30 img/s, en boucle ou non ; outils pinceau, gomme, pot de peinture, pipette, n'importe quelle couleur #RRGGBB, décaler, miroirs, pelure d'oignon), **images ou GIF animés importés** (PNG, JPG, BMP, GIF : réduits automatiquement en 8×8 ou 16×8, vitesse du GIF reprise), **textes** avec les valeurs du jeu (`{Position}`, `{Tour}`, `{Tours}`, `{ToursRestants}`, `{Vitesse}`, `{Rapport}`, `{Regime}`, `{Essence}`, `{Voitures}`, `{Heure}` ou n'importe quelle propriété SimHub `{DataCorePlugin.GameData.BestLapTime}`, format `{Essence:0.0}`, couleur `{#FF2020}`), petite police 3×5 pour une seule matrice. Export / import d'une création (`.avixlb`) pour la partager. « Voir sur la LightBox » l'affiche 10 s.
+- **Scènes perso** : « quand … afficher ma création » — condition sur n'importe quelle propriété SimHub (> ≥ < ≤ = ≠, contient, vrai, faux), **bouton du volant** (actions `AviX.LightBox.Perso1` … `Perso8`, durée réglable ou interrupteur) ou toujours ; en **plein écran** (rangée dans l'ordre de priorité avec les scènes d'origine) ou **par-dessus** la scène en cours (LED éteintes = transparentes) ; aussi hors course ou non. La valeur actuelle de la propriété est affichée pour régler la condition.
+- **Apparence des scènes** : chaque scène d'origine (pit limiter, zone rouge, spotter gauche / droite / les deux, chaque drapeau, ABS, TC) peut être remplacée par une création ; **fond** en course derrière le rapport (luminosité réglable) ; une création **hors course**.
+- Tout est enregistré dans `AviX.LightBox_Settings.json` (anciens réglages relus sans perte).
 ## 7e. Lap Timer (écran VoCore 4")
 
 Le Lap Timer reste un écran VoCore piloté par SimHub (Dash Studio). Le module **Lap Timer** (activé par défaut) installe tout seul ses dashboards :

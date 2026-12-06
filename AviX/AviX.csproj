@@ -18,7 +18,7 @@
     <AssemblyTitle>AviX</AssemblyTitle>
     <Company>AVIX 3D</Company>
     <Product>AviX</Product>
-    <Version>1.2</Version>
+    <Version>1.3</Version>
     <!-- Dossier d'installation de SimHub (meme logique que le plugin Button Box) -->
     <SimHubPath Condition="'$(SimHubPath)' == '' And '$(SIMHUB_INSTALL_PATH)' != ''">$(SIMHUB_INSTALL_PATH)</SimHubPath>
     <SimHubPath Condition="'$(SimHubPath)' == ''">C:\Program Files (x86)\SimHub\</SimHubPath>
@@ -27,6 +27,8 @@
 
   <ItemGroup>
     <Reference Include="System.Management" />
+    <!-- LightBox : import d'images / GIF animes dans le studio -->
+    <Reference Include="System.Drawing" />
     <!-- LMU Dash Switcher : dashboards .simhubdash (zip) et ressources du dashboard unique -->
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />

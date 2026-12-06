@@ -14,7 +14,7 @@ static class LightBoxCustomTests
         T.Ok(s.IdleText == "AVIX 3D" && s.IdleSpeed == 8 && s.IdleMode == LightBoxIdleMode.Text && s.Priority.SequenceEqual(LightBoxSettings.DefaultPriority), "defauts : AVIX 3D, 8 col/s, ordre d'origine");
         T.Ok(s.IdleImage.Length == 128 * 6 && s.IdleImage.All(ch => ch == '0'), "dessin vide = 128 LED eteintes");
 
-        T.Ok(LightBoxRenderer.CleanText("Équipe #12 ok!") == "EQUIPE  12 OK!", "texte : accents retires, inconnus -> espace, majuscules");
+        T.Ok(LightBoxRenderer.CleanText("Équipe #12 ok~") == "EQUIPE #12 OK ", "texte : accents retires, inconnus -> espace, majuscules");
 
         var idle = new LightBoxInput { GameRunning = false, Time = 0 };
         s.IdleText = "HELLO"; s.IdleSpeed = 0;

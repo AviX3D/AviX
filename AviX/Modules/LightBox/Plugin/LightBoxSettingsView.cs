@@ -1,4 +1,5 @@
-// Onglet LightBox : apercu en direct de la matrice 16 x 8, mode (Appareil SimHub / Firmware AviX), cablage, scenes, seuils, couleurs.
+// Onglet LightBox : apercu en direct de la matrice 16 x 8, mode (Appareil SimHub / Firmware AviX), cablage, scenes, seuils, couleurs,
+// studio de personnalisation (LightBoxStudioView.cs).
 using System;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,7 +12,7 @@ using Avix.LightBox.Core;
 
 namespace Avix.LightBox
 {
-    public class LightBoxSettingsView : UserControl
+    public partial class LightBoxSettingsView : UserControl
     {
         const double Px = 18;
         readonly AvixLightBox _m;
@@ -108,6 +109,9 @@ namespace Avix.LightBox
             co.Children.Add(ColorRow("ABS (lettre A)", () => s.AbsColor, v => s.AbsColor = v, save));
             co.Children.Add(ColorRow("Antipatinage (lettre T)", () => s.TcColor, v => s.TcColor = v, save));
 
+            BuildStudio(page, s, save);
+            BuildRules(page, s, save);
+            BuildLooks(page, s, save);
             BuildCustom(page, s, save);
 
             // ---------------------------------------------------------------- cablage (firmware AviX)
@@ -139,14 +143,17 @@ namespace Avix.LightBox
 
         void BuildCustom(StackPanel page, LightBoxSettings s, Action save)
         {
-            var cu = Kit.Section(page, "Personnalisation");
+            var cu = Kit.Section(page, "Hors course et priorités");
             cu.Children.Add(Kit.Hint("Visible sur la LightBox en mode Firmware AviX (en mode Appareil SimHub, c'est le profil LED de SimHub qui dessine)."));
 
             cu.Children.Add(Kit.Text("Hors course (jeu fermé, menus)"));
             var idle = new ComboBox { Width = 260 };
-            idle.Items.Add("Texte qui défile"); idle.Items.Add("Mon dessin"); idle.Items.Add("Rien (éteinte)");
-            idle.SelectedIndex = !s.ShowIdle ? 2 : (int)s.IdleMode;
+            idle.Items.Add("Texte qui défile"); idle.Items.Add("Mon dessin"); idle.Items.Add("Rien (éteinte)"); idle.Items.Add("Une de mes créations (studio)");
+            idle.SelectedIndex = !s.ShowIdle ? 2 : (s.IdleMode == LightBoxIdleMode.Creation ? 3 : (int)s.IdleMode);
             cu.Children.Add(Kit.Row("Afficher", idle));
+            var crBox = new StackPanel();
+            crBox.Children.Add(Kit.Row("Création", CreationCombo(s, () => s.IdleCreationId, v => { s.IdleCreationId = v; save(); }, "(choisir)")));
+            cu.Children.Add(crBox);
 
             var textBox = new StackPanel();
             textBox.Children.Add(Kit.Row("Texte", Kit.Str(() => s.IdleText, v => s.IdleText = v, save, 220)));
@@ -214,6 +221,7 @@ namespace Avix.LightBox
             Action showIdle = () =>
             {
                 textBox.Visibility = s.ShowIdle && s.IdleMode == LightBoxIdleMode.Text ? Visibility.Visible : Visibility.Collapsed;
+                crBox.Visibility = s.ShowIdle && s.IdleMode == LightBoxIdleMode.Creation ? Visibility.Visible : Visibility.Collapsed;
                 imgBox.Visibility = s.ShowIdle && s.IdleMode == LightBoxIdleMode.Image ? Visibility.Visible : Visibility.Collapsed;
             };
             idle.SelectionChanged += (o, e) =>
@@ -221,6 +229,7 @@ namespace Avix.LightBox
                 if (idle.SelectedIndex < 0) return;
                 s.ShowIdle = idle.SelectedIndex != 2;
                 if (idle.SelectedIndex < 2) s.IdleMode = (LightBoxIdleMode)idle.SelectedIndex;
+                if (idle.SelectedIndex == 3) s.IdleMode = LightBoxIdleMode.Creation;
                 save(); showIdle();
             };
             showIdle(); PaintCells(s); ShowPen();
@@ -238,7 +247,7 @@ namespace Avix.LightBox
                 {
                     int k = i;
                     var r = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
-                    var l = Kit.Text((i + 1) + ". " + SceneName(s.Priority[i])); l.Width = 230;
+                    var l = Kit.Text((i + 1) + ". " + SceneName(s.Priority[i], s)); l.Width = 260;
                     r.Children.Add(l);
                     var upB = Kit.Btn("▲", () => { if (k > 0) { var t = s.Priority[k]; s.Priority[k] = s.Priority[k - 1]; s.Priority[k - 1] = t; save(); fill(); } });
                     var dnB = Kit.Btn("▼", () => { if (k < s.Priority.Count - 1) { var t = s.Priority[k]; s.Priority[k] = s.Priority[k + 1]; s.Priority[k + 1] = t; save(); fill(); } });
@@ -250,12 +259,14 @@ namespace Avix.LightBox
                 var last = Kit.Hint((s.Priority.Count + 1) + ". Rapport + shift lights (toujours en dernier)");
                 prio.Children.Add(last);
             };
+            _fillPriority = () => { s.Sanitize(); fill(); };
             fill();
             cu.Children.Add(Kit.Btn("Ordre par défaut", () => { s.Priority = new System.Collections.Generic.List<string>(LightBoxSettings.DefaultPriority); save(); fill(); }));
         }
 
-        static string SceneName(string id)
+        static string SceneName(string id, LightBoxSettings s)
         {
+            if (id != null && id.StartsWith("Rule:")) { var r = s.FindRule(id.Substring(5)); return "Perso : " + (r == null ? "?" : r.Name) + (r != null && r.Overlay ? " (par-dessus)" : ""); }
             switch (id)
             {
                 case "Spotter": return "Voiture à gauche / à droite";
@@ -268,9 +279,10 @@ namespace Avix.LightBox
 
         void ShowPen()
         {
-            if (_penSwatch == null) return;
             var c = Rgb.Parse(_pen, Rgb.Off);
-            _penSwatch.Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B));
+            if (_penSwatch != null) _penSwatch.Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B));
+            foreach (var sw in _penSwatches) sw.Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B));
+            foreach (var tb in _penBoxes) tb.Text = _pen;
         }
 
         void PaintCells(LightBoxSettings s)
@@ -337,9 +349,12 @@ namespace Avix.LightBox
                     case LightBoxScene.Abs: scene = "ABS en action"; break;
                     case LightBoxScene.Tc: scene = "Antipatinage en action"; break;
                     case LightBoxScene.Test: scene = "Mire de test"; break;
+                    case LightBoxScene.Custom: scene = _m.PreviewRunning ? "Aperçu : " + f.Custom : "Scène perso : " + f.Custom; break;
                     default: scene = "Rapport" + (f.ShiftLevel > 0 ? " - shift " + f.ShiftLevel + "/8" : ""); break;
                 }
                 _scene.Text = "Affiché : " + scene + (_m.IsConnected && _m.Link.Fps > 0 ? "   (" + _m.Link.Fps + " images/s vers la LightBox)" : "");
+                if (f.Scene != LightBoxScene.Custom && f.Custom != "") _scene.Text += "   + " + f.Custom;
+                RefreshStudio(_m.Settings);
                 _status.Text = _m.LinkStatus;
                 _status.Foreground = Kit.B(_m.Settings.Mode == LightBoxMode.AviXFirmware ? (_m.IsConnected ? Kit.Good : Kit.Bad) : Kit.MutedC);
             }
