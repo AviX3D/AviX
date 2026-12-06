@@ -1,6 +1,7 @@
 // Onglet Drink : etat de la box, declencheur (bouton du volant / touche, mode apprentissage), mode et dose, debit,
 //  pompe (tester / amorcer / purger / STOP), calibration en ml, hydratation et rappel, journal.
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -16,7 +17,7 @@ namespace Avix.Drink
     public class DrinkSettingsView : UserControl
     {
         readonly AvixDrink _m;
-        readonly TextBlock _status = Kit.Text(""), _appWarn = Kit.Text(""), _import = Kit.Text(""), _binding = Kit.Text(""), _trigState = Kit.Text(""),
+        readonly TextBlock _status = Kit.Text(""), _appWarn = Kit.Text(""), _import = Kit.Text(""), _binding = Kit.Text(""), _trigState = Kit.Text(""), _devices = Kit.Hint(""),
             _pump = Kit.Text(""), _calib = Kit.Text(""), _session = Kit.Text(""), _today = Kit.Text(""), _log = Kit.Hint("");
         readonly Border _bar = new Border { Height = 8, Width = 0, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(4) };
         readonly Button _learn, _purge;
@@ -24,7 +25,7 @@ namespace Avix.Drink
         readonly StackPanel _calibAsk = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
         readonly StackPanel _doseRow;
         readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-        int _appCheck;
+        int _appCheck, _devCheck;
 
         public DrinkSettingsView(AvixDrink m)
         {
@@ -60,8 +61,14 @@ namespace Avix.Drink
             trRow.Children.Add(_learn);
             trRow.Children.Add(Kit.Btn("Aucun bouton", () => { s.Binding = new DrinkBinding(); save(); }));
             tr.Children.Add(trRow);
-            tr.Children.Add(Kit.Hint("Clique sur « Choisir le bouton » puis appuie sur le bouton du volant, de la button box, du pédalier... ou sur une touche du clavier (Échap annule). " +
-                "Il marche même quand le jeu est au premier plan. Autre possibilité : Contrôles et événements de SimHub, actions AviX.Drink.Boire / Stop / Purger."));
+            _devices.TextWrapping = TextWrapping.Wrap;
+            tr.Children.Add(_devices);
+            var scanRow = new WrapPanel();
+            scanRow.Children.Add(Kit.Btn("Relister les périphériques", () => { if (m.Input != null) m.Input.RequestScan(); }));
+            tr.Children.Add(scanRow);
+            tr.Children.Add(Kit.Hint("Clique sur « Choisir le bouton » puis appuie sur le bouton du volant, de la button box, du pédalier, une direction de la croix... ou sur une touche du clavier (Échap annule). " +
+                "Il marche même quand le jeu est au premier plan. Si ton volant ou ta button box n'est pas dans la liste : rebranche-le puis « Relister ». " +
+                "Autre possibilité : Contrôles et événements de SimHub, actions AviX.Drink.Boire / Stop / Purger."));
 
             // ---------------------------------------------------------------- mode
             var mo = Kit.Section(page, "Comment ça coule");
@@ -175,8 +182,21 @@ namespace Avix.Drink
                 _learn.Content = _m.Learning ? "Annuler" : "Choisir le bouton";
                 if (_m.Input != null && _m.Input.DirectInputError != "") { _trigState.Text = _m.Input.DirectInputError; _trigState.Foreground = Kit.B(Kit.Bad); }
                 else if (!s.Binding.IsSet) { _trigState.Text = ""; }
-                else if (_m.TriggerMissing) { _trigState.Text = "Périphérique non branché (" + s.Binding.DeviceName + ")"; _trigState.Foreground = Kit.B(Kit.Bad); }
+                else if (_m.TriggerMissing)
+                {
+                    _trigState.Text = s.Binding.DeviceName == "" ? "Bouton repris de l'ancienne appli : clique « Choisir le bouton » pour le rattacher à ton volant / ta button box."
+                        : "Périphérique non branché (" + s.Binding.DeviceName + ")";
+                    _trigState.Foreground = Kit.B(Kit.Bad);
+                }
                 else { _trigState.Text = _m.TriggerDown ? "● appuyé" : "○ relâché"; _trigState.Foreground = Kit.B(_m.TriggerDown ? Kit.Accent : Kit.MutedC); }
+
+                if (_m.Input != null && _devCheck-- <= 0)
+                {
+                    _devCheck = 10;
+                    var pads = _m.Input.Pads;
+                    _devices.Text = pads.Count == 0 ? (_m.Input.DirectInputError != "" ? "" : "Aucun volant / button box détecté (clavier seulement).")
+                        : "Détectés : " + string.Join(" · ", pads.Select(d => d.Label + " (" + d.Kind + ", " + d.Buttons + " bt" + (d.Povs > 0 ? ", " + d.Povs + " croix" : "") + ")"));
+                }
 
                 string p;
                 if (!con) p = "Box non connectée";

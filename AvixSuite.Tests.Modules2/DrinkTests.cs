@@ -143,6 +143,60 @@ static class DrinkTests
         T.Ok(KeyNames.ToVk("a") == 0x41 && KeyNames.ToVk("7") == 0x37 && KeyNames.ToVk("F12") == 0x7B && KeyNames.ToVk("num 3") == 0x63 && KeyNames.ToVk("") == 0, "noms de touches -> codes");
         T.Ok(KeyNames.Name(0x41) == "A" && KeyNames.Name(0x70) == "F1" && KeyNames.Name(0x20) == "Space" && KeyNames.Name(0x62) == "Pavé num. 2", "codes -> noms");
 
+        // ---- volants / button box : boutons virtuels, croix, impulsions courtes
+        T.Ok(DrinkPads.PovDirs(-1) == 0 && DrinkPads.PovDirs(65535) == 0 && DrinkPads.PovDirs(0) == 1 && DrinkPads.PovDirs(9000) == 2 && DrinkPads.PovDirs(18000) == 4 && DrinkPads.PovDirs(27000) == 8, "croix : centre et 4 directions");
+        T.Ok(DrinkPads.PovDirs(4500) == 3 && DrinkPads.PovDirs(31500) == 9, "croix : diagonales = deux directions");
+        T.Ok(DrinkPads.PovPrimary(4400) == 0 && DrinkPads.PovPrimary(4600) == 1 && DrinkPads.PovPrimary(35000) == 0 && DrinkPads.PovPrimary(-1) == -1, "croix : direction la plus proche");
+        T.Ok(DrinkPads.ButtonText(0) == "Bouton 1" && DrinkPads.ButtonText(127) == "Bouton 128" && DrinkPads.ButtonText(130) == "Croix bas" && DrinkPads.ButtonText(128 + 4 + 3) == "Croix 2 gauche", "noms des boutons et croix");
+        var pb = new DrinkPadButtons();
+        var none = new bool[128]; var povC = new[] { -1, -1, -1, -1 };
+        pb.SetState(none, povC); pb.Baseline();
+        pb.ApplyUpdate(48 + 5, 0x80); pb.ApplyUpdate(48 + 5, 0);         // encodeur : appui + relache entre deux lectures
+        pb.SetState(none, povC);
+        T.Ok(pb.Down(5) && pb.FirstNewPress() == 5, "impulsion courte (buffer) : vue et apprise");
+        pb.EndCycle(); pb.SetState(none, povC);
+        T.Ok(!pb.Down(5) && pb.FirstNewPress() == -1, "impulsion consommee au cycle suivant");
+        var held = new bool[128]; held[3] = true; held[20] = true;
+        pb = new DrinkPadButtons(); pb.SetState(held, povC); pb.Baseline();
+        T.Ok(pb.FirstNewPress() == -1, "boutons deja enfonces (interrupteurs du volant) : pas appris");
+        held = (bool[])held.Clone(); held[9] = true; pb.SetState(held, povC);
+        T.Ok(pb.FirstNewPress() == 9 && pb.Down(3), "nouvel appui appris, interrupteur toujours vu enfonce");
+        pb = new DrinkPadButtons(); pb.SetState(none, povC); pb.Baseline();
+        pb.SetState(none, new[] { 8800, -1, -1, -1 });
+        T.Ok(pb.FirstNewPress() == 129 && pb.Down(129), "croix droite apprise (128 + droite)");
+        pb.EndCycle(); pb.SetState(none, new[] { 4500, -1, -1, -1 });
+        T.Ok(pb.Down(128) && pb.Down(129), "diagonale : haut et droite enfonces");
+        pb = new DrinkPadButtons(); pb.SetState(none, povC); pb.Baseline();
+        pb.ApplyUpdate(36, 27000); pb.ApplyUpdate(36, -1); pb.SetState(none, povC);
+        T.Ok(pb.FirstNewPress() == 128 + 4 + 3, "croix 2 : impulsion gauche (buffer) apprise");
+        pb.ApplyUpdate(47, 0x80); pb.ApplyUpdate(176, 0x80); pb.ApplyUpdate(0, 0x80);
+        T.Ok(true, "offsets hors boutons / croix ignores sans erreur");
+
+        // ---- choix du peripherique
+        Guid gA = Guid.NewGuid(), gB = Guid.NewGuid(), gC = Guid.NewGuid(), pBox = Guid.NewGuid(), pWheel = Guid.NewGuid();
+        var pads = new List<DrinkPadInfo> {
+            new DrinkPadInfo { Instance = gA, Product = pWheel, Name = "FANATEC Podium Wheel Base DD1" },
+            new DrinkPadInfo { Instance = gB, Product = pBox, Name = "Arduino Leonardo" },
+            new DrinkPadInfo { Instance = gC, Product = pBox, Name = "Arduino Leonardo" } };
+        DrinkPads.AssignOrdinals(pads);
+        T.Ok(pads[0].Ordinal == 0 && pads[1].Ordinal == 0 && pads[2].Ordinal == 1 && pads[2].Label == "Arduino Leonardo #2", "deux button box identiques : rangs 1 et 2");
+        var bC = new DrinkBinding { Type = "gamepad", DeviceGuid = gC.ToString(), ProductGuid = pBox.ToString(), DeviceName = "Arduino Leonardo", Ordinal = 1, Button = 4 };
+        T.Ok(DrinkPads.Match(bC, pads) == 2, "instance exacte");
+        var moved = new List<DrinkPadInfo> { pads[0], pads[1], new DrinkPadInfo { Instance = Guid.NewGuid(), Product = pBox, Name = "Arduino Leonardo" } };
+        DrinkPads.AssignOrdinals(moved);
+        T.Ok(DrinkPads.Match(bC, moved) == 2, "box changee de port USB : retrouvee par modele + rang");
+        T.Ok(DrinkPads.Match(bC, new List<DrinkPadInfo> { pads[0] }) == -1, "box debranchee : absente (pas de repli sur le volant)");
+        var only1 = new List<DrinkPadInfo> { pads[0], pads[1] };
+        T.Ok(DrinkPads.Match(bC, only1) == -1, "box #2 debranchee : pas de repli sur la box #1 identique");
+        var imp = new DrinkBinding { Type = "gamepad", DeviceName = "Podium Wheel Base", Button = 2 };
+        T.Ok(DrinkPads.Match(imp, pads) == 0, "reglage repris de l'appli : nom approchant");
+        var anon = new DrinkBinding { Type = "gamepad", Button = 2 };
+        T.Ok(DrinkPads.Match(anon, pads) == -1 && DrinkPads.Match(anon, new List<DrinkPadInfo> { pads[1] }) == 0, "ancien reglage sans nom : seulement s'il n'y a qu'un peripherique");
+        T.Ok(bC.Text == "Bouton 5 de « Arduino Leonardo #2 »" && new DrinkBinding { Type = "gamepad", Button = 130, DeviceName = "DD1" }.Text == "Croix bas de « DD1 »", "texte du declencheur");
+        T.Ok(!new DrinkBinding { Type = "gamepad", Button = 144 }.IsSet && new DrinkBinding { Type = "gamepad", Button = 143 }.IsSet, "bornes des boutons virtuels");
+        var old = new DrinkSettings { Binding = new DrinkBinding { Type = "gamepad", Button = 1, ProductGuid = null, Ordinal = -3 } }; old.Sanitize();
+        T.Ok(old.Binding.ProductGuid == "" && old.Binding.Ordinal == 0, "anciens reglages (sans modele / rang) corriges");
+
         // ---- bornes
         var bad = new DrinkSettings { DoseMs = 1, Speed = 999, MlPerS = double.NaN, ReminderMin = -5, Binding = null, Mode = (DrinkMode)9, TodayS = -1 };
         bad.Sanitize();
