@@ -1,6 +1,7 @@
-// Onglet Drink : etat de la box, declencheur (bouton du volant / touche, mode apprentissage), mode et dose, debit,
+// Onglet Drink : etat de la box, firmware de la box (mise a jour / Nano neuve), declencheur (bouton du volant / touche, mode apprentissage), mode et dose, debit,
 //  pompe (tester / amorcer / purger / STOP), calibration en ml, hydratation et rappel, journal.
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,6 +21,14 @@ namespace Avix.Drink
         readonly TextBlock _status = Kit.Text(""), _appWarn = Kit.Text(""), _import = Kit.Text(""), _binding = Kit.Text(""), _trigState = Kit.Text(""), _devices = Kit.Hint(""),
             _pump = Kit.Text(""), _calib = Kit.Text(""), _session = Kit.Text(""), _today = Kit.Text(""), _log = Kit.Hint("");
         readonly Border _bar = new Border { Height = 8, Width = 0, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(4) };
+        // ---- firmware de la box
+        readonly TextBlock _fw = Kit.Text(""), _fwNote = Kit.Hint(""), _fwState = Kit.Text("");
+        readonly Border _fwBar = new Border { Height = 8, Width = 0, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(4) }, _fwTrack;
+        readonly ComboBox _fwPorts = new ComboBox { Width = 330 };
+        readonly StackPanel _fwPick;
+        readonly Button _fwBtn;
+        List<KeyValuePair<string, string>> _boards = new List<KeyValuePair<string, string>>();
+        bool _boardsListed;
         readonly Button _learn, _purge;
         readonly TextBox _ml = new TextBox { Width = 70 };
         readonly StackPanel _calibAsk = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
@@ -52,6 +61,26 @@ namespace Avix.Drink
             bx.Children.Add(Kit.Row("Port imposé (avancé, vide = automatique)", Kit.Str(() => s.ForcedPort, v => s.ForcedPort = v.ToUpperInvariant(), () => { save(); m.Reconnect(); }, 90)));
             bx.Children.Add(Kit.Hint("À remplir seulement pour une très ancienne box qui ne se présente pas (firmware V1 sans bannière), par ex. COM5."));
 
+            // ---------------------------------------------------------------- firmware
+            var fw = Kit.Section(page, "Firmware de la box");
+            fw.Children.Add(_fw);
+            _fwNote.TextWrapping = TextWrapping.Wrap;
+            fw.Children.Add(_fwNote);
+            _fwPick = Kit.Row("Port de la carte", _fwPorts, 130);
+            var refresh = Kit.Btn("Actualiser", ListBoards);
+            refresh.Margin = new Thickness(8, 0, 0, 0);
+            _fwPick.Children.Add(refresh);
+            fw.Children.Add(_fwPick);
+            _fwBtn = Kit.Btn("Installer le firmware", StartFlash);
+            var fwRow = new WrapPanel();
+            fwRow.Children.Add(_fwBtn);
+            fw.Children.Add(fwRow);
+            _fwBar.Background = Kit.B(Kit.Accent);
+            _fwTrack = new Border { Width = 300, Height = 8, CornerRadius = new CornerRadius(4), Background = Kit.B(Color.FromRgb(0x2E, 0x2E, 0x2E)), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 4), Child = _fwBar };
+            fw.Children.Add(_fwTrack);
+            _fwState.TextWrapping = TextWrapping.Wrap;
+            fw.Children.Add(_fwState);
+
             // ---------------------------------------------------------------- declencheur
             var tr = Kit.Section(page, "Bouton pour boire");
             tr.Children.Add(_binding);
@@ -81,7 +110,7 @@ namespace Avix.Drink
             mo.Children.Add(_doseRow);
             mode.SelectionChanged += (o, e) => { if (mode.SelectedIndex < 0) return; s.Mode = (DrinkMode)mode.SelectedIndex; save(); ShowMode(); };
             mo.Children.Add(Kit.Row("Débit de la pompe", new Gauge(() => Math.Round(s.Speed * 100.0 / 255), v => m.Do(c => c.SetSpeed((int)Math.Round(v * 2.55))), save, 25, 100, 1, "%")));
-            mo.Children.Add(Kit.Hint("Débit réglable avec le firmware V2 de la box (les anciennes box tournent toujours à 100 %). Coupure de sécurité à 20 s, côté plugin et côté box."));
+            mo.Children.Add(Kit.Hint("Débit réglable avec le firmware V2 de la box (sur une ancienne box, mets-le à jour dans « Firmware de la box »). Coupure de sécurité à 20 s, côté plugin et côté box."));
 
             // ---------------------------------------------------------------- pompe
             var pu = Kit.Section(page, "Pompe");
@@ -143,6 +172,65 @@ namespace Avix.Drink
             Refresh();
         }
 
+        // ---------------------------------------------------------------- firmware
+        void ListBoards()
+        {
+            string before = SelectedBoard;
+            int known;
+            _boards = DrinkLink.BoardPorts(out known);
+            _fwPorts.Items.Clear();
+            foreach (var b in _boards) _fwPorts.Items.Add(b.Value);
+            int i = _boards.FindIndex(b => b.Key == before);
+            // une seule Nano branchee : c'est elle ; plusieurs : on ne devine pas
+            _fwPorts.SelectedIndex = i >= 0 ? i : (known == 1 || _boards.Count == 1) ? 0 : -1;
+        }
+
+        string SelectedBoard { get { int i = _fwPorts.SelectedIndex; return i >= 0 && i < _boards.Count ? _boards[i].Key : null; } }
+
+        void StartFlash()
+        {
+            if (_m.Link.Flashing || _m.Firmware == null) return;
+            string port = _m.Link.IsConnected ? _m.Link.Port : SelectedBoard;
+            if (string.IsNullOrEmpty(port)) { MessageBox.Show(_boards.Count == 0 ? "Aucune carte trouvée. Branche la box en USB puis clique « Actualiser »." : "Choisis d'abord le port de la box dans la liste.", "AVIX Drink"); return; }
+            // une box qui s'est presentee comme telle n'a pas besoin de confirmation ; un port choisi a la main, si
+            bool sure = _m.Link.IsConnected && (_m.Link.Firmware == "v2" || _m.Link.Version != null);
+            if (!sure && MessageBox.Show("Installer le firmware AVIX Drink sur la carte branchée sur " + port + " ?\n\nLe programme déjà présent sur cette carte sera remplacé. Vérifie que c'est bien la drink box, pas l'Arduino d'un autre accessoire.",
+                "AVIX Drink", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            _m.StartFlash(port);
+            Refresh();
+        }
+
+        void RefreshFirmware(bool con)
+        {
+            string neuf = _m.Firmware != null ? FirmwareImage.Text(_m.Firmware.Version) : "";
+            bool busy = _m.Link.Flashing, old = _m.FirmwareOutdated;
+            if (_m.Firmware == null) { _fw.Text = "Firmware absent de cette copie du plugin : réinstalle AviX."; _fw.Foreground = Kit.B(Kit.Bad); _fwNote.Text = ""; }
+            else if (busy) { _fw.Text = "Envoi du firmware " + neuf + "... Ne débranche pas la box et ne ferme pas SimHub."; _fw.Foreground = Kit.B(Kit.Accent); _fwNote.Text = "Ça prend une dizaine de secondes. La box redémarre toute seule à la fin."; }
+            else if (con)
+            {
+                string v = _m.Link.Version != null ? FirmwareImage.Text(_m.Link.Version) : _m.Link.Firmware == "v1" ? "ancien (V1)" : "V2";
+                _fw.Text = "Firmware de la box : " + v + (old ? " - mise à jour disponible (" + neuf + ")" : " - à jour");
+                _fw.Foreground = Kit.B(old ? Kit.Accent : Kit.Good);
+                _fwNote.Text = old ? "La mise à jour prend une dizaine de secondes et garde tes réglages." : "Rien à faire. Tu peux le réinstaller si la box se comporte bizarrement.";
+            }
+            else
+            {
+                _fw.Text = "Box non connectée"; _fw.Foreground = Kit.B(Kit.MutedC);
+                _fwNote.Text = "Carte neuve, ou box qui n'est pas reconnue ? Branche-la en USB, choisis son port et installe le firmware " + neuf + ". Pas besoin de l'Arduino IDE.";
+            }
+            _fwBtn.Content = busy ? "Envoi en cours..." : !con ? "Installer le firmware " + neuf : old ? "Mettre à jour en " + neuf : "Réinstaller la " + neuf;
+            _fwBtn.IsEnabled = !busy && _m.Firmware != null;
+            bool pick = !con && !busy && _m.Firmware != null;
+            if (pick && !_boardsListed) ListBoards();
+            _boardsListed = pick;
+            _fwPick.Visibility = pick ? Visibility.Visible : Visibility.Collapsed;
+            _fwTrack.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+            _fwBar.Width = 300 * Math.Max(0, Math.Min(1, _m.Link.FlashProgress));
+            _fwState.Text = busy ? Math.Round(100 * _m.Link.FlashProgress) + " %" : _m.FlashMessage;
+            _fwState.Foreground = Kit.B(busy ? Kit.TextC : _m.FlashFailed ? Kit.Bad : Kit.Good);
+            _fwState.Visibility = _fwState.Text == "" ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         bool CalibOk(double ml)
         {
             bool ok = false;
@@ -167,13 +255,14 @@ namespace Avix.Drink
                 var s = _m.Settings; var c = _m.Ctl; double now = _m.Now;
                 bool con = _m.Link.IsConnected;
                 _status.Text = _m.Link.Status;
-                _status.Foreground = Kit.B(con ? Kit.Good : Kit.Bad);
+                _status.Foreground = Kit.B(con ? Kit.Good : _m.Link.Flashing ? Kit.Accent : Kit.Bad);
                 if (_appCheck-- <= 0)
                 {
                     _appCheck = 30;
                     _appWarn.Text = !con && AvixDrink.AppRunning ? "L'appli Windows « AVIX Drink System » est ouverte : ferme-la (icône près de l'horloge > Quitter), elle garde le port de la box." : "";
                     _appWarn.Visibility = _appWarn.Text == "" ? Visibility.Collapsed : Visibility.Visible;
                 }
+                RefreshFirmware(con);
                 _import.Text = _m.ImportReport;
                 _import.Visibility = _m.ImportReport == "" ? Visibility.Collapsed : Visibility.Visible;
 

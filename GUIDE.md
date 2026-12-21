@@ -287,6 +287,7 @@ Le module **Drink** remplace l'appli Windows « AVIX Drink System » : SimHub pi
 
 - **Activé d'office** seulement si l'appli a déjà servi sur ce PC (ses réglages `%APPDATA%\AVIX3D\drink_settings.json` existent) ; ils sont **repris tout seuls** : bouton, mode, dose, débit, calibration, rappel, compteur du jour. Sinon : onglet Général > Drink.
 - **Box** : trouvée toute seule (elle se présente en « AVIX DRINK SYSTEM »). AviX n'écrit que sur un port qui s'est présenté (pas de commande envoyée aux Arduino des autres produits) et ne touche jamais aux ports des modules Wind / LightBox / Button Box. Firmware V2 (débit, battement) et ancien V1 reconnus. « Port imposé » seulement pour une très vieille box muette.
+- **Firmware de la box** (v1.3) : AviX contient le firmware V2.1 et l'installe lui-même, **sans l'Arduino IDE**. Box connectée : « Mettre à jour en V2.1 » (proposé si elle est plus ancienne). Nano neuve ou box pas reconnue : choisis son port puis « Installer le firmware ». L'envoi prend une dizaine de secondes, il est relu et vérifié, et garde les réglages de la box. Les deux bootloaders des Nano (récent et « Old Bootloader » des clones CH340) sont essayés tout seuls. Une carte AviX Wind, LightBox ou Button Box est refusée. Envoi interrompu : recommence, la carte n'est pas abîmée.
 - **Bouton pour boire** : « Choisir le bouton » puis appuie sur le bouton du volant / button box / pédalier (lu en direct par DirectInput, comme l'appli) ou une touche du clavier ; Échap annule. Fonctionne jeu au premier plan. Ou bien les actions SimHub `AviX.Drink.Boire`, `AviX.Drink.Stop`, `AviX.Drink.Purger`.
 - **Modes** : une dose par appui (0,5 à 15 s, un 2e appui coupe) ou tant que j'appuie (20 s max). Débit 25-100 %. Coupure de sécurité 20 s (plugin + box).
 - **Pompe** : tester une dose, amorcer (maintenir le clic, 20 s max), purger (3 s à l'envers puis 10 s d'attente), STOP. Le bouton du capot marche toujours.
@@ -335,6 +336,8 @@ avix-suite/
   donnees/AvixLmuDash/          polices + dashboards du Dash Switcher, copiés par l'installateur dans SimHub\AvixLmuDash
   sources/lmudashswitcher/      sources publiées du Dash Switcher v1.4.0 (référence pour verify.sh)
   firmware/AVIX_Wind/           firmware Arduino du module Wind
+  firmware/AVIX_Drink_V2/       firmware de la drink box : source .ino + AVIX_Drink.hex embarque dans la DLL
+                                (memes fichiers que le depot AVIX-Drink-System, qui contient build_hex.sh)
   apercu/                       MAQUETTES PNG des onglets (+ source/ : HTML et script de rendu Playwright)
   AvixSuite.Tests/
     BrakeCoach/  TrackMap/      tests ORIGINAUX des deux plugins (inchangés), lancés sur la copie Core de la suite

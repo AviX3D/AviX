@@ -29,6 +29,6 @@ Guide complet (installation, reprise des anciens plugins, réglages de chaque pr
 Visual Studio 2022 (.NET Desktop), ouvrir `AviX/AviX.csproj`, Générer. .NET Framework 4.8, WPF construit en code.
 Les DLL de SimHub ne sont pas dans ce dépôt : elles sont lues dans le dossier d'installation de SimHub.
 
-Firmwares : `firmware/` (Arduino Wind, LightBox). Vérification sous Linux sans SimHub : `verify.sh` (stubs).
+Firmwares : `firmware/` (Arduino Wind, LightBox, Drink ; celui de la Drink est embarqué dans la DLL et s'installe depuis l'onglet Drink). Vérification sous Linux sans SimHub : `verify.sh` (stubs).
 
 © AVIX 3D
