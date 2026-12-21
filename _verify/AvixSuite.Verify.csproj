@@ -27,6 +27,7 @@
     <EmbeddedResource Include="$(Src)Modules/ButtonBox/box.png" LogicalName="Avix.ButtonBox.box.png" />
     <EmbeddedResource Include="$(Src)Modules/ButtonBox/logo_avix.png" LogicalName="Avix.ButtonBox.logo_avix.png" />
     <EmbeddedResource Include="$(Src)Resources/icone_avix.png" LogicalName="Avix.Suite.icone_avix.png" />
+    <EmbeddedResource Include="$(Src)../firmware/AVIX_Drink_V2/AVIX_Drink.hex" LogicalName="Avix.Drink.AVIX_Drink.hex" />
     <EmbeddedResource Include="$(Src)Resources/Theme/avix_logo_600.png" LogicalName="avix_logo_600.png" />
     <EmbeddedResource Include="$(Src)Resources/Theme/avix_icon24.png" LogicalName="avix_icon24.png" />
     <EmbeddedResource Include="$(Src)Resources/Theme/fonts/*.ttf" LogicalName="font.%(Filename)%(Extension)" />

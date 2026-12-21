@@ -1,6 +1,7 @@
 // Module "Drink" : la box AVIX Drink (pompe a boisson) pilotee directement par SimHub, sans l'appli Windows.
 //  Meme comportement que « AVIX Drink System » v4.0.0 : une dose par appui / tant que j'appuie, debit, amorcer, purger, STOP,
 //  calibration en ml, compteurs d'hydratation, rappel « pense a boire », bouton du capot. Reglages de l'appli repris au 1er lancement.
+// Firmware de la box (firmware/AVIX_Drink_V2) embarque dans la DLL : mis a jour ou installe sur une Nano neuve depuis l'onglet, sans Arduino IDE.
 // Proprietes (prefixe AviX.Drink.) : Connecte, Port, Firmware, Pompe (Arret / Marche / Purge), Source, Mode, DoseS, Progression (0-1),
 //   GorgeesSession, MlSession, GorgeesJour, MlJour, SecondesJour, PenseABoire, Declencheur.
 // Actions : Boire (une dose, ou arret si ca coule), Stop, Purger.
@@ -28,6 +29,11 @@ namespace Avix.Drink
         Thread _thread;
         volatile bool _run;
         public string ImportReport = "";
+        // ---- firmware de la box
+        const string FirmwareResource = "Avix.Drink.AVIX_Drink.hex";
+        public FirmwareImage Firmware;                 // embarque dans la DLL (null si illisible)
+        public string FlashMessage = "";               // resultat du dernier envoi
+        public bool FlashFailed;
         readonly System.Collections.Generic.List<string> _log = new System.Collections.Generic.List<string>();
         public event Action<DrinkBinding> Learned = b => { };
         public event Action LearnCancelled = () => { };
@@ -58,8 +64,11 @@ namespace Avix.Drink
 
             Link = new DrinkLink(() => Settings.LastPort, () => Settings.ForcedPort);
             Link.Connected = (port, fw) => { lock (_lock) { Ctl.OnConnected(fw, Now); if (Settings.LastPort != port) { Settings.LastPort = port; SaveSoon(); } Flush(); } };
-            Link.Lost = why => { lock (_lock) { Ctl.OnLost(Now); Flush(); } };
+            Link.Lost = why => { lock (_lock) { Ctl.OnLost(Now); Flush(); } if (!Link.Flashing) FlashMessage = ""; };
             Link.Rx = line => { lock (_lock) { Ctl.OnRx(line, Now); Flush(); } };
+            Link.FlashLog = m => AddLog(m);
+            Link.FlashDone = (ok, message) => { FlashFailed = !ok; FlashMessage = message; AddLog((ok ? "" : "Firmware : ") + message); };
+            LoadFirmware();
             Link.NextCommand = () => { lock (_lock) return Ctl.Out.Count > 0 ? Ctl.Out.Dequeue() : null; };
 
             Input = new DrinkInput();
@@ -108,6 +117,37 @@ namespace Avix.Drink
                 return done.Count > 0;
             }
             catch (Exception ex) { ImportReport = "Réglages de l'appli illisibles (" + ex.Message + ")."; Settings.ImportedFromApp = true; return false; }
+        }
+
+        void LoadFirmware()
+        {
+            try
+            {
+                using (var st = typeof(AvixDrink).Assembly.GetManifestResourceStream(FirmwareResource))
+                using (var r = new StreamReader(st)) Firmware = FirmwareImage.Parse(r.ReadToEnd());
+            }
+            catch (Exception ex) { Firmware = null; SuiteLog.Error("Drink : firmware embarqué illisible (" + ex.Message + ")"); }
+        }
+
+        /// <summary>La box connectee a un firmware plus ancien que celui du plugin.</summary>
+        public bool FirmwareOutdated
+        {
+            get
+            {
+                if (Firmware == null || Firmware.Version == null || !Link.IsConnected) return false;
+                var v = Link.Version;
+                return v != null ? v < Firmware.Version : Link.Firmware == "v1";
+            }
+        }
+
+        /// <summary>Envoie le firmware embarque sur ce port (pompe arretee d'abord). La suite arrive dans FlashMessage.</summary>
+        public void StartFlash(string port)
+        {
+            if (Firmware == null || Link.Flashing || string.IsNullOrEmpty(port)) return;
+            Do(c => c.PumpOff(Now, "mise à jour"));
+            FlashMessage = ""; FlashFailed = false;
+            AddLog("Firmware " + FirmwareImage.Text(Firmware.Version) + " : envoi sur " + port);
+            Link.Flash(port, Firmware);
         }
 
         /// <summary>L'appli Windows tourne encore ? (elle garde le port de la box)</summary>
